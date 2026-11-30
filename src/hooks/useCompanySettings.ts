@@ -38,11 +38,31 @@ export interface UseCompanySettingsReturn {
   refetch: () => Promise<void>
 }
 
-export const useCompanySettings = (): UseCompanySettingsReturn => {
-  const [companyInfo, setCompanyInfo] = useState<CompanyInfo>(() => {
+const loadLocalCompanyInfo = (): CompanyInfo => {
+  try {
     const saved = localStorage.getItem('clean_kenkou_company_info')
-    return saved ? JSON.parse(saved) : DEFAULT_COMPANY_INFO
-  })
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      if (parsed && typeof parsed === 'object') {
+        return { ...DEFAULT_COMPANY_INFO, ...parsed }
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to parse local company settings, falling back to default:', e)
+  }
+  return DEFAULT_COMPANY_INFO
+}
+
+const saveLocalCompanyInfo = (info: CompanyInfo) => {
+  try {
+    localStorage.setItem('clean_kenkou_company_info', JSON.stringify(info))
+  } catch (e) {
+    console.warn('Failed to save company settings to localStorage:', e)
+  }
+}
+
+export const useCompanySettings = (): UseCompanySettingsReturn => {
+  const [companyInfo, setCompanyInfo] = useState<CompanyInfo>(loadLocalCompanyInfo)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +94,7 @@ export const useCompanySettings = (): UseCompanySettingsReturn => {
           bankAccountName: data.bank_account_name ?? DEFAULT_COMPANY_INFO.bankAccountName,
         }
         setCompanyInfo(fetchedInfo)
-        localStorage.setItem('clean_kenkou_company_info', JSON.stringify(fetchedInfo))
+        saveLocalCompanyInfo(fetchedInfo)
       }
     } catch (err: any) {
       console.warn('Failed to sync company settings with Supabase:', err)
@@ -90,7 +110,7 @@ export const useCompanySettings = (): UseCompanySettingsReturn => {
 
     // 1. ローカルストレージを即時更新
     setCompanyInfo(newInfo)
-    localStorage.setItem('clean_kenkou_company_info', JSON.stringify(newInfo))
+    saveLocalCompanyInfo(newInfo)
 
     // 2. Supabaseへクラウド保存
     try {
@@ -115,12 +135,15 @@ export const useCompanySettings = (): UseCompanySettingsReturn => {
         .upsert(payload)
 
       if (upsertErr) {
-        console.warn('Cloud sync for company_settings encountered an error (saved locally):', upsertErr.message)
+        console.warn('Cloud sync for company_settings encountered an error:', upsertErr.message)
+        setError(upsertErr.message)
+        return false
       }
       return true
     } catch (err: any) {
       console.warn('Failed to update company settings on cloud:', err)
-      return true // ローカル保存は成功しているためユーザー操作としては成功とする
+      setError(err?.message || '自社情報のクラウド保存に失敗しました')
+      return false
     } finally {
       setIsSyncing(false)
     }

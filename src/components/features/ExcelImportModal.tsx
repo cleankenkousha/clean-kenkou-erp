@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { X, FileSpreadsheet, Upload, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import { supabase } from '../../lib/supabase'
 import { JobStatus } from '../../types'
 import { Button } from '../ui'
+
+const MAX_EXCEL_FILE_SIZE = 10 * 1024 * 1024 // 10MB上限
+const ALLOWED_EXCEL_EXT = /\.(xlsx|xlsm|xls)$/i
 
 export interface ExcelImportModalProps {
   isOpen: boolean
@@ -70,7 +72,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
   if (!isOpen) return null
 
-  // 共通のExcelパース処理関数
+  // 共通のExcelパース処理関数（オンデマンドで xlsx ライブラリを動的ロード）
   const parseFile = async (file: File) => {
     setIsLoading(true)
     setError(null)
@@ -78,7 +80,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     setFileName(file.name)
 
     try {
-      const data = await file.arrayBuffer()
+      if (!ALLOWED_EXCEL_EXT.test(file.name)) {
+        throw new Error('対応していないファイル形式です（.xlsx / .xlsm / .xls を選択してください）')
+      }
+      if (file.size > MAX_EXCEL_FILE_SIZE) {
+        throw new Error('ファイルサイズが大きすぎます（10MB以下のExcelファイルを選択してください）')
+      }
+
+      const [XLSX, data] = await Promise.all([import('xlsx'), file.arrayBuffer()])
       const workbook = XLSX.read(data, { type: 'array' })
 
       // 「臨時収集工程チェック」シート、もしくは最初のシート

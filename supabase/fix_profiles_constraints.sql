@@ -30,13 +30,13 @@ DROP POLICY IF EXISTS "Enable delete for all users" ON public.profiles;
 ALTER TABLE public.profiles DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
--- 全操作を全ロール（anon 含む）に許可
-CREATE POLICY "Allow full access to profiles"
+-- 認証済みユーザー（authenticated）のみに許可
+CREATE POLICY "Authenticated access profiles"
   ON public.profiles
   FOR ALL
-  TO public
-  USING (true)
-  WITH CHECK (true);
+  TO authenticated
+  USING ((SELECT auth.role()) = 'authenticated')
+  WITH CHECK ((SELECT auth.role()) = 'authenticated');
 
 -- 5. 確認: 現在のポリシー一覧を表示
 SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check

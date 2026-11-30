@@ -41,23 +41,41 @@ export async function recordActivityLog(params: {
       if (authUser) {
         staffEmail = staffEmail || authUser.email || null
 
-        // profiles テーブルから該当スタッフを検索
-        const { data: profilesData } = await supabase
-          .from('profiles')
-          .select('id, display_name, email, auth_user_id')
-
-        if (profilesData && profilesData.length > 0) {
-          const matched =
-            profilesData.find((p) => p.auth_user_id === authUser.id) ||
-            profilesData.find((p) => p.id === authUser.id) ||
-            (authUser.email
-              ? profilesData.find((p) => p.email?.toLowerCase() === authUser.email?.toLowerCase())
-              : undefined)
-
-          if (matched) {
-            profileId = profileId || matched.id
-            staffName = staffName || matched.display_name || authUser.email?.split('@')[0] || 'スタッフ'
+        // 1. ローカルキャッシュから優先解決（余分な全件SELECT通信を削減）
+        let cachedProfiles: any[] = []
+        try {
+          const raw = localStorage.getItem('clean_kenkou_erp_custom_profiles')
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) cachedProfiles = parsed
           }
+        } catch {
+          // ignore cache parse error
+        }
+
+        const findMatchedProfile = (list: any[]) =>
+          list.find((p) => p.auth_user_id === authUser.id) ||
+          list.find((p) => p.id === authUser.id) ||
+          (authUser.email
+            ? list.find((p) => p.email?.toLowerCase() === authUser.email?.toLowerCase())
+            : undefined)
+
+        let matched = findMatchedProfile(cachedProfiles)
+
+        // 2. ローカルキャッシュに無い場合のみ Supabase から取得
+        if (!matched) {
+          const { data: profilesData } = await supabase
+            .from('profiles')
+            .select('id, display_name, email, auth_user_id')
+
+          if (profilesData && profilesData.length > 0) {
+            matched = findMatchedProfile(profilesData)
+          }
+        }
+
+        if (matched) {
+          profileId = profileId || matched.id
+          staffName = staffName || matched.display_name || authUser.email?.split('@')[0] || 'スタッフ'
         }
 
         if (!staffName) {

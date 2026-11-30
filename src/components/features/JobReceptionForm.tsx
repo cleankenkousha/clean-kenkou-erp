@@ -71,6 +71,15 @@ export const JobReceptionForm: React.FC = () => {
   const [isSaved, setIsSaved] = useState(false)
   const [lastSavedSynced, setLastSavedSynced] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const savedBannerTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (savedBannerTimerRef.current !== null) {
+        window.clearTimeout(savedBannerTimerRef.current)
+      }
+    }
+  }, [])
 
   // 顧客サジェスト
   const [isSuggestOpen, setIsSuggestOpen] = useState(false)
@@ -313,8 +322,12 @@ export const JobReceptionForm: React.FC = () => {
 
       customerInfoRef.current?.focus()
 
-      setTimeout(() => {
+      if (savedBannerTimerRef.current !== null) {
+        window.clearTimeout(savedBannerTimerRef.current)
+      }
+      savedBannerTimerRef.current = window.setTimeout(() => {
         setIsSaved(false)
+        savedBannerTimerRef.current = null
       }, 5000)
     } catch (err: any) {
       console.error('受付登録エラー:', err)

@@ -34,6 +34,7 @@ import { useCustomers } from '../hooks/useCustomers'
 import { useCompanySettings, CompanyInfo, DEFAULT_COMPANY_INFO } from '../hooks/useCompanySettings'
 import { usePriceMaster } from '../hooks/usePriceMaster'
 import { Input, Button } from '../components/ui'
+import { formatCsvCell } from '../lib/csvSanitizer'
 
 export const Settings: React.FC = () => {
   const location = useLocation()
@@ -180,7 +181,11 @@ export const Settings: React.FC = () => {
   // ---------------- 自社情報保存 ----------------
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault()
-    await updateCompanyInfo(companyForm)
+    const ok = await updateCompanyInfo(companyForm)
+    if (!ok) {
+      alert('自社情報のクラウド保存に失敗しました（端末内には一時保存されています）。通信状況をご確認ください。')
+      return
+    }
     setIsSavedCompany(true)
     setTimeout(() => setIsSavedCompany(false), 4000)
   }
@@ -488,10 +493,10 @@ export const Settings: React.FC = () => {
     const combinedRows = [...jobRows, ...custRows].map((r) => [
       r.種別,
       r.ID,
-      `"${r.タイトル.replace(/"/g, '""')}"`,
-      `"${r.顧客名.replace(/"/g, '""')}"`,
-      `"${r.電話番号.replace(/"/g, '""')}"`,
-      `"${r.住所.replace(/"/g, '""')}"`,
+      formatCsvCell(r.タイトル),
+      formatCsvCell(r.顧客名),
+      formatCsvCell(r.電話番号),
+      formatCsvCell(r.住所),
       r.ステータス,
       r.作業予定日,
       r.登録日時,

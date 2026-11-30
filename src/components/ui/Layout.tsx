@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -60,6 +60,16 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordMsg, setPasswordMsg] = useState<{ text: string; isError: boolean } | null>(null)
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
+  const passwordModalTimerRef = useRef<number | null>(null)
+
+  const closePasswordModal = () => {
+    if (passwordModalTimerRef.current !== null) {
+      window.clearTimeout(passwordModalTimerRef.current)
+      passwordModalTimerRef.current = null
+    }
+    setIsPasswordModalOpen(false)
+    setPasswordMsg(null)
+  }
 
   // ログインユーザー情報の取得
   useEffect(() => {
@@ -69,6 +79,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         setCurrentUserEmail(data.user.email || null)
       }
     })
+    return () => {
+      if (passwordModalTimerRef.current !== null) {
+        window.clearTimeout(passwordModalTimerRef.current)
+      }
+    }
   }, [])
 
   // ログイン中のスタッフプロフィール特定
@@ -129,9 +144,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         setPasswordMsg({ text: '✅ パスワードを正常に変更しました！', isError: false })
         setNewPassword('')
         setConfirmPassword('')
-        setTimeout(() => {
-          setIsPasswordModalOpen(false)
-          setPasswordMsg(null)
+        if (passwordModalTimerRef.current !== null) {
+          window.clearTimeout(passwordModalTimerRef.current)
+        }
+        passwordModalTimerRef.current = window.setTimeout(() => {
+          closePasswordModal()
         }, 2000)
       }
     } catch (err: any) {
@@ -296,7 +313,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setIsPasswordModalOpen(false)}
+                onClick={closePasswordModal}
                 className="text-slate-400 hover:text-slate-600 text-lg font-bold p-1"
               >
                 ✕
@@ -344,7 +361,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <div className="flex items-center justify-end space-x-2 pt-2 border-t border-border">
                 <button
                   type="button"
-                  onClick={() => setIsPasswordModalOpen(false)}
+                  onClick={closePasswordModal}
                   className="px-3 py-1.5 border border-border rounded-lg text-xs font-semibold text-sub hover:bg-slate-100"
                 >
                   キャンセル

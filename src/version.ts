@@ -6,6 +6,6 @@
  * クライアントのキャッシュ状態を即座に確認できます。
  */
 
-export const APP_VERSION = 'v1.4.0'
-export const APP_BUILD_DATE = '2026.11.27-17:35'
-export const APP_DESCRIPTION = '実施日ベースの月別見積金額 vs 売上金額ダッシュボード（予想見積金額・案件詳細での作業実施日設定・クイック編集・確定請求連動対応）'
+export const APP_VERSION = 'v1.4.1'
+export const APP_BUILD_DATE = '2026.11.30-14:45'
+export const APP_DESCRIPTION = 'セキュリティ・バグ・軽量化監査対応（xlsxオンデマンド動的ロードによる447kB削減・CSV/Excel数式インジェクション防止・一括upsert最適化・デッドコード整理）'

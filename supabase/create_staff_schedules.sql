@@ -34,10 +34,10 @@ BEGIN
         SELECT 1 FROM pg_policies 
         WHERE tablename = 'staff_schedules' AND policyname = 'Enable all access for authenticated users'
     ) THEN
-        CREATE POLICY "Enable all access for authenticated users" 
+        CREATE POLICY "Authenticated access staff_schedules" 
         ON public.staff_schedules 
-        FOR ALL 
-        USING (true) 
-        WITH CHECK (true);
+        FOR ALL TO authenticated
+        USING ((SELECT auth.role()) = 'authenticated') 
+        WITH CHECK ((SELECT auth.role()) = 'authenticated');
     END IF;
 END $$;

@@ -1,33 +1,37 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-11-27 17:35
+**最終更新日時**: 2026-11-30 14:45
 
-**現在のバージョン**: v1.4.0
+**現在のバージョン**: v1.4.1
 
 **ステータス**:
-**実施日ベースの月別見積金額 vs 売上金額ダッシュボード**（作業実施日 `scheduled_date`・予想見積 `estimated_amount` の入力対応、実施日ベース月別比較グラフ・月別サマリー表・案件別クイック編集）を実装・ビルド・反映済み（v1.4.0）。
+`code-security-quality-audit` スキルに基づく**セキュリティ・バグ・軽量化監査と改善（v1.4.1）**をすべて完了し、ビルド検証・再スキャン・本番反映済み。
 
 ---
 
-## 1. 本日の機能拡張サマリー（2026-11-27 / v1.4.0）
+## 1. 本日の監査・修正サマリー（2026-11-30 / v1.4.1）
 
-1. **実施日ベース集計ロジック（`useSalesData.ts`）**:
-   * `jobs.scheduled_date`（作業実施日 `YYYY-MM`）を基準月に、キャンセル案件を除外した月別の見積金額（作業実施済 / 実施日確定）と確定売上金額（入金済 / 請求済）を集計。
-   * 見積金額は正式見積（`notes.quoteData.grandTotal`）を優先し、見積不要案件や正式見積未作成案件では新規追加した `jobs.estimated_amount`（予想見積金額）を採用。
-   * 作業実施日を翌月へ延期・変更した場合は旧月から外れて変更先の月へ自動移動。
-2. **作業実施日・予想見積金額の入力機能（DB / モーダル / 各画面）**:
-   * DB マイグレーション `add_jobs_estimated_amount_column` により `jobs.estimated_amount` (`NUMERIC(12, 2)`) を追加し、`docs/03_Business_Rules_Book.md` / `docs/04_Database_Design.md` / `supabase/schema.sql` を同期。
-   * `TaskDetailModal.tsx` に「作業実施日（売上・見積 基準月）」（作業実施ステータス変更時に当日を自動補完、「今日」「クリア」付）と「予想見積金額（見積不要案件向け）」入力欄を追加。`Dashboard.tsx`・`Jobs.tsx`・`Schedule.tsx`・`InvoiceModal.tsx` に連携。
-3. **売上管理画面ダッシュボード刷新（`SalesAnalytics.tsx`）**:
-   * 月別「見積金額（実施済＋実施日確定） vs 確定売上（入金済＋請求済）」比較棒グラフ（クリックで月絞り込み可）と「実施日確定＋実施済／作業実施済のみ」切替ピルを実装。
-   * 選択月の確定売上・見積金額・達成率プログレスバー・未請求残（売上化待ち）・累計回収率の KPI カード、月別サマリー一覧、実施日未設定アラートバナーを実装。
-   * 案件明細一覧から「実施日・予想」クイック編集モーダルおよび「請求（`InvoiceModal`）」を直接呼び出し可能。
+1. **バンドル大幅軽量化（`xlsx` 447 kB のオンデマンド動的ロード化）**:
+   * `ExcelImportModal.tsx` および `ExportModal.tsx` のトップレベル静的 `import * as XLSX from 'xlsx'` を廃止し、ファイル読込時・Excel出力実行時のみ `await import('xlsx')` で動的ロードする構成へ刷新（通常画面での 447 kB チャンク読み込みを解消）。
+   * あわせて `ExcelImportModal.tsx` に 10MB ファイルサイズ上限・拡張子検証を追加。
+2. **CSV / Excel 数式インジェクション（Formula Injection）対策**:
+   * `src/lib/csvSanitizer.ts`（`sanitizeSpreadsheetCell` / `formatCsvCell`）を新設し、`Jobs.tsx`（CSV出力）、`Settings.tsx`（全件バックアップCSV）、`ExportModal.tsx`（Excel集計出力）のすべての自由入力セルに適用。
+3. **バグ防止・耐障害性強化**:
+   * `useCompanySettings.ts` の `localStorage` JSONパース破損時フォールバック（`try/catch`）とクラウド保存失敗時の `false` 返却＋`Settings.tsx` でのエラー通知を実装。
+   * `Jobs.tsx` の新規受付・詳細保存における UUID 文字列スタッフ誤登録防止、`handleCreateNewTask` の `Promise<boolean>` 化、スケジュール連携エラー時のアラート通知を `Dashboard.tsx` と統一。
+   * `Layout.tsx`・`JobReceptionForm.tsx`・`PwaInstallControl.tsx` の `setTimeout` を `useRef` で管理し、モーダル閉鎖・アンマウント時に `clearTimeout` するよう改善。
+4. **通信効率化・デッドコード＆未使用依存パッケージ削除**:
+   * `useProfiles.ts` の `syncAllProfiles` を N+1 直列ループから単一バルク `.upsert(toUpsert, { onConflict: 'id' })`（1リクエスト）へ最適化。
+   * `activityLogger.ts` でローカルプロファイルキャッシュを優先参照し、毎回の `profiles` 全件 SELECT を削減。
+   * 未使用パッケージ `@dnd-kit/sortable`, `@dnd-kit/utilities` および未使用コンポーネント `src/components/features/QuotePrintModal.tsx` を削除。
+   * 旧補助 SQL ファイル（`create_staff_schedules.sql`, `fix_profiles_constraints.sql`）の RLS 記述を `{authenticated}` 限定へ統一。
 
 ---
 
-## 2. 過去の作業（2026-11-27 / v1.3.0〜v1.3.1）
+## 2. 過去の作業（v1.3.0〜v1.4.0）
 
-* **v1.3.1 (Phase 2)**: AI見積 `gemini-analyze` (Version 12) モデル順・思考除外・スキーマ検証、スタッフ設定 `manage-staff-auth` (Version 3) 自己削除/最終管理者保護・アカウント削除、ログインスタッフRPC `get_login_staff_list()`、電話受付・新規受付・スケジュール・PWA改善。
+* **v1.4.0**: 実施日ベース（`jobs.scheduled_date`）の月別見積金額 vs 売上金額ダッシュボード、予想見積金額（`jobs.estimated_amount`）入力対応。
+* **v1.3.1 (Phase 2)**: AI見積 `gemini-analyze` (v12)、スタッフ認証管理 `manage-staff-auth` (v3)、ログインスタッフRPC `get_login_staff_list()`、受付・スケジュール・PWA改善。
 * **v1.3.0 (Phase 1)**: Critical 12件（C-1〜C-12）および主要 High バグ一括解消。
 
 ---
@@ -36,13 +40,13 @@
 
 | 機能・コンポーネント | 状況 | 備考 |
 | :--- | :--- | :--- |
-| データベース（Supabase PostgreSQL） | 稼働中（最新） | `jobs.estimated_amount` 追加済、`get_login_staff_list()` RPC 稼働中 |
+| データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 12 稼働中 | `verify_jwt: true` |
-| フロントエンド（Netlify 本番環境） | **v1.4.0 反映対象** | 実施日ベース 見積・売上ダッシュボード搭載 |
+| フロントエンド（Netlify 本番環境） | **v1.4.1 反映済** | 軽量化・セキュリティ・バグ監査対応済 |
 
-### 今後の確認・運用タスク
-1. **D日報用 `daily_report_*` テーブルの RLS 方針確認**: `{anon, authenticated}` 許可のまま維持中。D日報側で認証化が完了したタイミングで制限を検討。
+### 今後の運用確認タスク
+1. **D日報用 `daily_report_*` テーブルの RLS 方針確認**: 同居する `daily_report_*` 6テーブルは D日報アプリ側の通信維持のため `{anon, authenticated}` のまま維持中。
 2. **未設定スタッフの個別パスワード発行**: `設定 ＞ 担当者・スタッフ管理`。
 
 ---

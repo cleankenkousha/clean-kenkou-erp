@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
-import * as XLSX from 'xlsx'
 import { Job } from '../../types'
 import { Button } from '../ui'
+import { sanitizeSpreadsheetCell } from '../../lib/csvSanitizer'
 
 interface ExportModalProps {
   isOpen: boolean
@@ -51,8 +51,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, jobs 
     },
   ]
 
-  // 本物の .xlsx ファイルを生成してダウンロード
-  const handleExecuteExport = () => {
+  // 本物の .xlsx ファイルを生成してダウンロード（オンデマンド動的ロード）
+  const handleExecuteExport = async () => {
     setIsExporting(true)
     try {
       // 1. 年月フィルター（ローカル日付JST基準で判定）
@@ -71,17 +71,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, jobs 
         return
       }
 
-      // 2. ワークシート 1: 案件明細リスト
+      const XLSX = await import('xlsx')
+
+      // 2. ワークシート 1: 案件明細リスト（数式インジェクション防止処理済み）
       const detailRows = filteredJobs.map((j) => ({
         管理コード: `#${j.id.slice(0, 8)}`,
         受付日時: j.created_at ? new Date(j.created_at).toLocaleString('ja-JP') : '',
-        顧客名: j.customers?.name || '名称未設定',
-        電話番号: j.customers?.phone || '',
-        住所: j.customers?.address || '',
-        案件内容: j.title || '',
+        顧客名: sanitizeSpreadsheetCell(j.customers?.name || '名称未設定'),
+        電話番号: sanitizeSpreadsheetCell(j.customers?.phone || ''),
+        住所: sanitizeSpreadsheetCell(j.customers?.address || ''),
+        案件内容: sanitizeSpreadsheetCell(j.title || ''),
         ステータス: statusLabelMap[j.status] || j.status,
         作業予定日: j.scheduled_date || '',
-        備考: j.notes || '',
+        備考: sanitizeSpreadsheetCell(j.notes || ''),
       }))
 
       const detailWorksheet = XLSX.utils.json_to_sheet(detailRows)

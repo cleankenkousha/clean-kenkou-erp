@@ -147,33 +147,29 @@ export const useProfiles = (): UseProfilesReturn => {
         updated_at: new Date().toISOString(),
       }))
 
-      let successCount = 0
-      let lastErr = ''
-
-      for (const item of toUpsert) {
-        const { error: upsertErr } = await supabase
-          .from('profiles')
-          .upsert([item])
-
-        if (upsertErr) {
-          console.warn(`Profile upsert notice for ${item.display_name}:`, upsertErr.message)
-          lastErr = upsertErr.message
-        } else {
-          successCount++
+      if (toUpsert.length === 0) {
+        return {
+          success: true,
+          message: '同期対象のスタッフ情報がありません。',
         }
       }
 
-      if (successCount > 0) {
-        await fetchProfiles(false)
-        return {
-          success: true,
-          message: `✅ ${successCount}名のスタッフ情報をSupabaseへ同期保存しました！`,
-        }
-      } else {
+      const { error: upsertErr } = await supabase
+        .from('profiles')
+        .upsert(toUpsert, { onConflict: 'id' })
+
+      if (upsertErr) {
+        console.warn('Profile bulk upsert notice:', upsertErr.message)
         return {
           success: false,
-          message: `Supabaseへの書き込みエラー: ${lastErr || '不明なエラー'}`,
+          message: `Supabaseへの書き込みエラー: ${upsertErr.message}`,
         }
+      }
+
+      await fetchProfiles(false)
+      return {
+        success: true,
+        message: `✅ ${toUpsert.length}名のスタッフ情報をSupabaseへ一括同期保存しました！`,
       }
     } catch (err: any) {
       console.error('Error syncing all profiles:', err)

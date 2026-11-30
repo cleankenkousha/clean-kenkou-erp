@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Download, RefreshCw, HelpCircle, CheckCircle2, Smartphone, Monitor } from 'lucide-react'
 import { APP_VERSION } from '../../version'
 
@@ -19,6 +19,7 @@ export const PwaInstallControl: React.FC<PwaInstallControlProps> = ({ variant = 
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [isClearingCache, setIsClearingCache] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const reloadTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     // すでにインストール済みアプリ（standalone）として起動しているか判定
@@ -61,6 +62,9 @@ export const PwaInstallControl: React.FC<PwaInstallControlProps> = ({ variant = 
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
       window.removeEventListener('pwa-install-ready', handlePwaReady)
       window.removeEventListener('appinstalled', handleAppInstalled)
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+      }
     }
   }, [])
 
@@ -102,7 +106,10 @@ export const PwaInstallControl: React.FC<PwaInstallControlProps> = ({ variant = 
         await Promise.all(registrations.map((reg) => reg.unregister()))
       }
       setStatusMessage('✅ キャッシュを完全消去しました！最新画面を再読み込みします...')
-      setTimeout(() => {
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+      }
+      reloadTimerRef.current = window.setTimeout(() => {
         const url = new URL(window.location.href)
         url.searchParams.set('v', `${APP_VERSION}-${Date.now()}`)
         window.location.replace(url.toString())
