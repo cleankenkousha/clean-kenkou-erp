@@ -119,18 +119,26 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     e.preventDefault()
     setPasswordMsg(null)
 
-    if (newPassword.length < 6) {
+    const normalizePw = (s: string) =>
+      s
+        .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+        .replace(/\u3000/g, ' ')
+        .trim()
+    const cleanNew = normalizePw(newPassword)
+    const cleanConfirm = normalizePw(confirmPassword)
+
+    if (cleanNew.length < 6) {
       setPasswordMsg({ text: 'パスワードは6文字以上で入力してください。', isError: true })
       return
     }
-    if (newPassword !== confirmPassword) {
+    if (cleanNew !== cleanConfirm) {
       setPasswordMsg({ text: '新しいパスワードが一致しません。', isError: true })
       return
     }
 
     setIsUpdatingPassword(true)
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      const { error } = await supabase.auth.updateUser({ password: cleanNew })
       if (error) {
         setPasswordMsg({ text: `変更に失敗しました: ${error.message}`, isError: true })
       } else {

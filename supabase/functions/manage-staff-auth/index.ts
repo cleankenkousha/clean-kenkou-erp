@@ -80,8 +80,13 @@ serve(async (req) => {
     const { action, profileId, authUserId, email, password, displayName, role, actorName, actorEmail } = body
 
     if (action === 'set_staff_account') {
-      const normalizedEmail = (email || '').trim().toLowerCase()
-      const cleanPassword = (password || '').trim()
+      const toHalfWidth = (s: string) =>
+        s
+          .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+          .replace(/\u3000/g, ' ')
+          .trim()
+      const normalizedEmail = toHalfWidth(email || '').toLowerCase()
+      const cleanPassword = toHalfWidth(password || '')
 
       if (!normalizedEmail || !normalizedEmail.includes('@')) {
         return new Response(

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Activity, AlertCircle, UserCheck } from 'lucide-react'
+import { Activity, AlertCircle, UserCheck, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { recordActivityLog } from '../lib/activityLogger'
 import { DEFAULT_PROFILES, Profile } from '../hooks/useProfiles'
@@ -10,9 +10,17 @@ import { APP_VERSION } from '../version'
 
 type QuickStaffItem = Pick<Profile, 'id' | 'display_name' | 'email'>
 
+// 全角英数字・記号（！〜～）および全角スペースを半角へ正規化
+const toHalfWidthAscii = (str: string) =>
+  str
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\u3000/g, ' ')
+    .trim()
+
 export const Login: React.FC = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [quickStaffList, setQuickStaffList] = useState<QuickStaffItem[]>(() => {
@@ -55,9 +63,9 @@ export const Login: React.FC = () => {
   const location = useLocation()
   const from = (location.state as { from?: Location })?.from?.pathname || '/'
 
-  // スタッフIDのみ（例: chiba）で入力された場合も自動で @kenkou.co.jp を補完
+  // スタッフIDのみ（例: chiba）または全角入力でも自動で半角 @kenkou.co.jp に補完
   const normalizeLoginEmail = (raw: string) => {
-    const trimmed = raw.trim().toLowerCase()
+    const trimmed = toHalfWidthAscii(raw).toLowerCase()
     if (!trimmed) return ''
     return trimmed.includes('@') ? trimmed : `${trimmed}@kenkou.co.jp`
   }
@@ -67,8 +75,9 @@ export const Login: React.FC = () => {
     setErrorMessage(null)
 
     const loginEmail = normalizeLoginEmail(email)
+    const loginPassword = toHalfWidthAscii(password)
 
-    if (!loginEmail || !password.trim()) {
+    if (!loginEmail || !loginPassword) {
       setErrorMessage('ログインID（メールアドレス）とパスワードを入力してください。')
       return
     }
@@ -78,7 +87,7 @@ export const Login: React.FC = () => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: loginEmail,
-        password,
+        password: loginPassword,
       })
 
       if (error) {
@@ -177,15 +186,26 @@ export const Login: React.FC = () => {
           </div>
 
           <div className="space-y-1">
-            <Input
-              type="password"
-              label="パスワード"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                label="パスワード"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-[30px] p-1 text-slate-400 hover:text-slate-700 rounded"
+                title={showPassword ? 'パスワードを隠す' : 'パスワードを表示'}
+                tabIndex={-1}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <Button

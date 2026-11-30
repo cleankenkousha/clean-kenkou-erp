@@ -190,6 +190,13 @@ export const Settings: React.FC = () => {
     setTimeout(() => setIsSavedCompany(false), 4000)
   }
 
+  // 全角英数字・記号を半角へ正規化
+  const toHalfWidthAscii = (str: string) =>
+    str
+      .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+      .replace(/\u3000/g, ' ')
+      .trim()
+
   // Edge Function レスポンス・例外からの詳細エラー抽出
   const extractFunctionError = async (error: any, data: any): Promise<string> => {
     if (data?.error) return String(data.error)
@@ -210,8 +217,8 @@ export const Settings: React.FC = () => {
     if (isAddingStaff) return
 
     const trimmedName = newStaffName.trim()
-    const trimmedEmail = newStaffEmail.trim()
-    const trimmedPassword = newStaffPassword.trim()
+    const trimmedEmail = toHalfWidthAscii(newStaffEmail)
+    const trimmedPassword = toHalfWidthAscii(newStaffPassword)
     if (!trimmedName) return
 
     if (trimmedPassword && !trimmedEmail) {
@@ -346,7 +353,8 @@ export const Settings: React.FC = () => {
     }
 
     setAccountModalMsg(null)
-    const rawEmail = accountEmailInput.trim().toLowerCase()
+    const rawEmail = toHalfWidthAscii(accountEmailInput).toLowerCase()
+    const cleanPassword = toHalfWidthAscii(accountPasswordInput)
     const normalizedEmail = rawEmail
       ? rawEmail.includes('@')
         ? rawEmail
@@ -357,7 +365,7 @@ export const Settings: React.FC = () => {
       setAccountModalMsg({ text: 'ログインID（またはメールアドレス）を入力してください。', isError: true })
       return
     }
-    if (accountPasswordInput.trim().length < 6) {
+    if (cleanPassword.length < 6) {
       setAccountModalMsg({ text: 'パスワードは6文字以上で入力してください。', isError: true })
       return
     }
@@ -366,13 +374,14 @@ export const Settings: React.FC = () => {
     try {
       const { data: userData } = await supabase.auth.getUser()
       const currentActorEmail = userData?.user?.email || null
+      const currentActorId = userData?.user?.id || currentAuthUserId
 
       const { data, error } = await supabase.functions.invoke('manage-staff-auth', {
         body: {
           action: 'set_staff_account',
           profileId: accountModalTarget.id,
           email: normalizedEmail,
-          password: accountPasswordInput.trim(),
+          password: cleanPassword,
           displayName: accountModalTarget.display_name,
           role: accountModalTarget.role,
           actorEmail: currentActorEmail,
@@ -386,6 +395,19 @@ export const Settings: React.FC = () => {
           isError: true,
         })
       } else {
+        // 自分自身のパスワードを更新した場合はサーバー側セッションがリセットされるため、新しいパスワードで即座にセッションを再確立する
+        const isUpdatingSelf =
+          (currentActorId && (data?.authUserId === currentActorId || accountModalTarget.auth_user_id === currentActorId)) ||
+          (currentActorEmail && normalizedEmail === currentActorEmail.toLowerCase()) ||
+          currentStaffProfile?.id === accountModalTarget.id
+
+        if (isUpdatingSelf) {
+          await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password: cleanPassword,
+          })
+        }
+
         await updateProfile(accountModalTarget.id, {
           email: normalizedEmail,
           auth_user_id: data?.authUserId || accountModalTarget.auth_user_id,

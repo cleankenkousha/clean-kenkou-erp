@@ -6,6 +6,6 @@
  * クライアントのキャッシュ状態を即座に確認できます。
  */
 
-export const APP_VERSION = 'v1.4.1'
-export const APP_BUILD_DATE = '2026.11.30-14:45'
-export const APP_DESCRIPTION = 'セキュリティ・バグ・軽量化監査対応（xlsxオンデマンド動的ロードによる447kB削減・CSV/Excel数式インジェクション防止・一括upsert最適化・デッドコード整理）'
+export const APP_VERSION = 'v1.4.2'
+export const APP_BUILD_DATE = '2026.11.30-15:50'
+export const APP_DESCRIPTION = 'ログイン・パスワード変更時の全角英数字自動半角化、パスワード表示切替、自身パスワード変更時のセッション自動再確立対応'
