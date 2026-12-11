@@ -4,5 +4,5 @@ echo ========================================================
 echo   Clean KENKOU ERP 社内説明会スライドをブラウザで開きます
 echo ========================================================
 echo.
-start "" "%~dp0docs\presentation_slides.html"
+start "" "%~dp0..\docs\presentation_slides.html"
 exit
