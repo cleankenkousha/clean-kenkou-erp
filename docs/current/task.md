@@ -1,23 +1,34 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-11 13:15
+**最終更新日時**: 2026-12-11 17:25
 
 **現在のバージョン**: v1.5.1
 
 **ステータス**:
-**公式LINE・Googleフォーム自動受付連携 個人12列＋法人18列・複数シート対応（v1.5.1）**を実装し、Edge Function `ingest-line-form` Version 2 デプロイ・GASテンプレート更新・`LINE法人`/`LINE個人`バッジ対応・本番ビルド検証を完了。
+**公式LINE・Googleフォーム自動受付連携（個人12列＋法人18列・v1.5.1）**の実装・Edge Function v2 本番デプロイ・GAS 導入（個人/法人別シート設定・個人本番テスト登録確認）および `開発動作確認用/` フォルダ整理まで完了。
 
 ---
 
-## 0. 本日のアップデート（2026-12-11 / v1.5.0〜v1.5.1）
+## 0. 本日の作業進捗（2026-12-11 / v1.5.0〜v1.5.1）
 
 1. **公式LINE・Googleフォーム連携用 Webhook Edge Function (`ingest-line-form` Version 2)**:
    * `public.webhook_secrets` テーブル（RLS有効・`anon`/`authenticated`全権限剥奪）に `line_form_webhook` の SHA-256 ハッシュを保持し、`X-Webhook-Secret` ヘッダーで安全に認証（`verify_jwt: false`）。
    * 個人（12列）・法人（18列）を自動判別し、法人案件は `会社・店舗名` を顧客名として `customers` に名寄せ/新規登録し、`【LINE・法人】` / `【LINE・個人】` タイトルで `jobs`（`status: 'received'`, `scheduled_date: null`）を自動起票。
-2. **Google Apps Script (GAS) 連携テンプレート (`docs/integrations/line_form_gas.gs`)**:
-   * 同一スプレッドシート内の別シート（個人シート／法人シート）を `onFormSubmit(e)` で自動判別・送信し、法人フォーム特有の重複見出し（`業種`・`ごみの種類` の2列）の空値上書きを防止。メニューから全フォームシート一括同期も可能。
+2. **Google Apps Script (GAS) 連携テンプレート (`docs/integrations/line_form_gas.gs`)・本番導入完了**:
+   * 重複見出し（`業種`・`ごみの種類` の2列）の空値上書き防止マージと複数シート自動判定に対応。
+   * 個人スプレッドシート・法人スプレッドシートそれぞれ（パターンA）へスクリプト設置、スクリプトプロパティ登録、`onFormSubmit` トリガー設定を完了。個人シートから本番DB（`customers`・`jobs`）への自動登録を確認済み。
+   * なお、トリガー設定後は Google クラウド側で常時待機するため、スプレッドシートやPCを閉じていても自動連携される。
 3. **ERP画面 UI 対応**:
-   * [jobNotes.ts](file:///c:/Users/有限会社山鹿健康社/Desktop/ちばG/AI/Clean%20KENKOU%20ERP/src/lib/jobNotes.ts) に `getLineReceptionBadge` を追加し、`KanbanBoard.tsx` / `Jobs.tsx` / `TaskDetailModal.tsx` で `LINE法人`・`LINE個人`・`LINE` バッジを表示区分。
+   * [jobNotes.ts](file:///c:/Users/有限会社山鹿健康社/Desktop/ちばG/AI/Clean%20KENKOU%20ERP/src/lib/jobNotes.ts) に `getLineReceptionBadge` を追加し、`KanbanBoard.tsx` / `Jobs.tsx` / `TaskDetailModal.tsx` で `LINE法人`・`LINE個人`・`LINE` バッジおよび `receptionNote` フォーム回答表示を実装（`v1.5.1` まで Netlify 反映用に `main` へプッシュ済み：`25ace89`）。
+4. **ルートフォルダ整理（ローカルコミット `fca9807`）**:
+   * 普段の業務で不要な開発・説明用補助ファイル（`開発サーバー起動.bat`, `start.bat`, `GitHubへ送信.bat`, `スライド発表_開始.bat`, `.docx` 2件）を [開発動作確認用](file:///c:/Users/有限会社山鹿健康社/Desktop/ちばG/AI/Clean%20KENKOU%20ERP/開発動作確認用/README.md) フォルダへ移動し、`.bat` の相対パス補正（`%~dp0..`）を実施。
+
+### 次回やるべき残課題（優先順）
+1. **法人用Googleスプレッドシートからの本番テスト送信確認**: 法人フォーム／テストメニューから1件送信し、ERP画面で `LINE法人` バッジ・`【LINE・法人】` タイトル・`receptionNote` 18項目表示・`scheduled_date: NULL` を最終確認する。
+2. **動作確認用テストデータの整理**: 個人テスト送信で登録された顧客（例：`あり`）および法人テスト送信で登録されるテスト案件・テスト顧客をERPまたはDBから削除する。
+3. **ローカルコミット分の GitHub プッシュ**: `開発動作確認用/` フォルダ整理および本 `task.md` 更新分のローカルコミットを、次回機能改修時とまとめて（または希望時に）`git push` する。
+4. **実運用フィードバックに基づくLINE連携調整**: 実際の問い合わせ内容を見ながら、案件タイトル表記・受付メモの項目順・担当通知や運用フローの調整を検討する。
+5. **継続確認タスク**: 同居 `daily_report_*` 6テーブルの RLS 方針確認（D日報側の通信維持）、未設定スタッフの個別パスワード発行（`設定 ＞ 担当者・スタッフ管理`）。
 
 ---
 
@@ -56,11 +67,7 @@
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 12 稼働中 | `verify_jwt: true` |
 | Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
-| フロントエンド（Netlify 本番環境） | **v1.5.1 反映済** | 公式LINE（個人・法人）Googleフォーム自動連携対応済 |
-
-### 今後の運用確認タスク
-1. **D日報用 `daily_report_*` テーブルの RLS 方針確認**: 同居する `daily_report_*` 6テーブルは D日報アプリ側の通信維持のため `{anon, authenticated}` のまま維持中。
-2. **未設定スタッフの個別パスワード発行**: `設定 ＞ 担当者・スタッフ管理`。
+| フロントエンド（Netlify 本番環境） | **v1.5.1 反映済** | 公式LINE（個人・法人）Googleフォーム自動連携対応済（ローカルに整理コミットあり） |
 
 ---
 
