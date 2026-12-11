@@ -34,7 +34,7 @@ import { PrintQuoteArea, PrintQuoteData } from '../components/features/PrintQuot
 import { InvoiceModal } from '../components/features/InvoiceModal'
 import { Input, Button, MapLink } from '../components/ui'
 import { mapJobStatusToLane, mapLaneToJobStatus } from '../lib/statusMapping'
-import { parseJobNotes, mergeJobNotes } from '../lib/jobNotes'
+import { parseJobNotes, mergeJobNotes, getLineReceptionBadge } from '../lib/jobNotes'
 
 const statusBadgeConfig: Record<JobStatus, { label: string; style: string }> = {
   received: { label: '新規受付済', style: 'bg-amber-100 text-amber-800 border-amber-200' },
@@ -763,8 +763,7 @@ export const Jobs: React.FC = () => {
               const badge = getJobBadge(job)
               const canCreateQuote = ['received', 'quoting', 'pending'].includes(job.status)
               const existingQuoteData = parseQuoteDataFromJob(job)
-              const isLineReception =
-                (job.title || '').startsWith('【LINE】') || (job.notes || '').includes('【公式LINE')
+              const lineBadge = getLineReceptionBadge(job.title, job.notes)
 
               return (
                 <div
@@ -778,9 +777,9 @@ export const Jobs: React.FC = () => {
                       <span className={`inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold border ${badge.style} flex-shrink-0`}>
                         {badge.label}
                       </span>
-                      {isLineReception && (
-                        <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#06C755] text-white flex-shrink-0">
-                          LINE
+                      {lineBadge && (
+                        <span className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-bold flex-shrink-0 ${lineBadge.className}`}>
+                          {lineBadge.label}
                         </span>
                       )}
                       <h3 className="font-bold text-xs text-main truncate leading-tight">{job.title}</h3>
@@ -887,6 +886,7 @@ export const Jobs: React.FC = () => {
                   const badge = getJobBadge(job)
                   const canCreateQuote = ['received', 'quoting', 'pending'].includes(job.status)
                   const existingQuoteData = parseQuoteDataFromJob(job)
+                  const lineBadge = getLineReceptionBadge(job.title, job.notes)
 
                   return (
                     <tr
@@ -899,9 +899,9 @@ export const Jobs: React.FC = () => {
                       {/* 案件タイトル */}
                       <td className="py-2 px-3 font-semibold text-main">
                         <div className="flex items-center gap-1.5">
-                          {((job.title || '').startsWith('【LINE】') || (job.notes || '').includes('【公式LINE')) && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white flex-shrink-0">
-                              LINE
+                          {lineBadge && (
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${lineBadge.className}`}>
+                              {lineBadge.label}
                             </span>
                           )}
                           <p className="group-hover:text-blue-600 transition-colors font-bold">

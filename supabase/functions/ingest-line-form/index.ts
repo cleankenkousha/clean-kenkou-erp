@@ -34,7 +34,7 @@ const timingSafeEqual = (a: string, b: string): boolean => {
 };
 
 const normalizeKey = (key: string): string =>
-  key.trim().replace(/：/g, ":").replace(/\s+/g, " ");
+  key.trim().replace(/：/g, ":").replace(/　/g, " ").replace(/\s+/g, " ");
 
 const pickField = (record: Record<string, unknown>, candidates: string[]): string => {
   for (const candidate of candidates) {
@@ -75,7 +75,7 @@ const parseReceivedAtIso = (timestampRaw: string): string => {
   return new Date().toISOString();
 };
 
-const buildReceptionTitle = (serviceType: string, wasteType: string, items: string, quantity: string): string => {
+const buildPersonalTitle = (serviceType: string, wasteType: string, items: string, quantity: string): string => {
   const serviceLabel = serviceType || "回収相談";
   const detailParts: string[] = [];
   if (wasteType) detailParts.push(wasteType);
@@ -86,7 +86,25 @@ const buildReceptionTitle = (serviceType: string, wasteType: string, items: stri
     detailParts.push(quantity);
   }
   const detailText = detailParts.join("・") || "公式LINEフォーム受付";
-  const full = `【LINE】${serviceLabel}：${detailText}`;
+  const full = `【LINE・個人】${serviceLabel}：${detailText}`;
+  return full.length > 90 ? `${full.slice(0, 87)}...` : full;
+};
+
+const buildCorporateTitle = (
+  serviceType: string,
+  industry: string,
+  wasteType: string,
+  collectionFrequency: string,
+  preferredDate: string
+): string => {
+  const serviceLabel = serviceType || "回収相談";
+  const detailParts: string[] = [];
+  if (industry) detailParts.push(industry);
+  if (wasteType) detailParts.push(wasteType);
+  if (collectionFrequency) detailParts.push(collectionFrequency);
+  else if (preferredDate) detailParts.push(`希望日:${preferredDate}`);
+  const detailText = detailParts.join("・") || "法人回収相談";
+  const full = `【LINE・法人】${serviceLabel}：${detailText}`;
   return full.length > 90 ? `${full.slice(0, 87)}...` : full;
 };
 
@@ -132,7 +150,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
-  // 2. JSON ペイロードを解析（Googleフォーム12項目 + 任意メタデータ）
+  // 2. JSON ペイロード解析（個人12項目 / 法人18項目 + メタデータ両対応）
   let body: Record<string, unknown>;
   try {
     const parsed = await req.json();
@@ -144,30 +162,107 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Malformed JSON body" }, 400);
   }
 
+  // 共通項目
   const timestamp = pickField(body, ["タイムスタンプ", "timestamp"]);
   const email = pickField(body, ["メールアドレス", "email"]);
-  const serviceType = pickField(body, ["質問1：ご希望のサービスを選択してください", "質問1:ご希望のサービスを選択してください", "serviceType", "service_type"]);
+  const serviceType = pickField(body, [
+    "質問1：ご希望のサービスを選択してください",
+    "質問1:ご希望のサービスを選択してください",
+    "serviceType",
+    "service_type",
+  ]);
   const wasteType = pickField(body, ["ごみの種類", "wasteType", "waste_type"]);
+  const phone = pickField(body, ["電話番号", "phone", "tel"]);
+  const lineDisplayName = pickField(body, ["LINE表示名", "lineDisplayName", "line_display_name"]);
+  const pastUsage = pickField(body, [
+    "過去に当社をご利用いただいたことはございますか？",
+    "過去に当社をご利用いただいたことはございますか?",
+    "pastUsage",
+    "past_usage",
+  ]);
+  const requests = pickField(body, ["ご希望・ご質問", "requests", "remarks"]);
+  const rowNumber = pickField(body, ["rowNumber", "row_number"]);
+  const sheetName = pickField(body, ["sheetName", "sheet_name"]);
+  const explicitFormType = pickField(body, ["formType", "form_type"]);
+
+  // 個人専用項目
+  const name = pickField(body, ["お名前", "name", "customerName"]);
   const items = pickField(body, ["廃棄したい品目", "items"]);
   const quantity = pickField(body, ["数量", "quantity"]);
-  const name = pickField(body, ["お名前", "name", "customerName"]);
-  const lineDisplayName = pickField(body, ["LINE表示名", "lineDisplayName", "line_display_name"]);
-  const address = pickField(body, ["回収先のご住所（山鹿市内に限ります）", "回収先のご住所(山鹿市内に限ります)", "address"]);
-  const requests = pickField(body, ["ご希望・ご質問", "requests", "remarks"]);
-  const phone = pickField(body, ["電話番号", "phone", "tel"]);
-  const pastUsage = pickField(body, ["過去に当社をご利用いただいたことはございますか？", "過去に当社をご利用いただいたことはございますか?", "pastUsage", "past_usage"]);
-  const rowNumber = pickField(body, ["rowNumber", "row_number"]);
+  const personalAddress = pickField(body, [
+    "回収先のご住所（山鹿市内に限ります）",
+    "回収先のご住所(山鹿市内に限ります)",
+    "personalAddress",
+  ]);
 
-  const customerName = name || lineDisplayName;
+  // 法人専用項目
+  const companyName = pickField(body, ["会社・店舗名", "companyName", "company_name"]);
+  const contactName = pickField(body, ["ご担当者名", "contactName", "contact_name"]);
+  const industry = pickField(body, ["業種", "industry"]);
+  const collectionFrequency = pickField(body, ["ご希望の回収頻度", "collectionFrequency", "frequency"]);
+  const collectionDays = pickField(body, [
+    "ご希望の回収曜日　※複数選択可",
+    "ご希望の回収曜日 ※複数選択可",
+    "ご希望の回収曜日",
+    "collectionDays",
+    "collection_days",
+  ]);
+  const startDate = pickField(body, ["開始ご希望日", "startDate", "start_date"]);
+  const preferredDate = pickField(body, ["回収ご希望日", "preferredDate", "preferred_date"]);
+  const corporateAddress = pickField(body, [
+    "回収場所・排出場所の住所",
+    "corporateAddress",
+    "corporate_address",
+  ]);
+  const genericAddress = pickField(body, ["address"]);
+
+  // 法人・個人 自動判別
+  const isCorporate =
+    explicitFormType.toLowerCase() === "corporate" ||
+    Boolean(
+      companyName ||
+        contactName ||
+        industry ||
+        collectionFrequency ||
+        collectionDays ||
+        startDate ||
+        preferredDate ||
+        corporateAddress
+    );
+  const formType: "corporate" | "personal" = isCorporate ? "corporate" : "personal";
+
+  const customerName = isCorporate
+    ? companyName || contactName || lineDisplayName
+    : name || lineDisplayName;
+
   if (!customerName) {
-    return jsonResponse({ error: "お名前またはLINE表示名が必須です" }, 400);
+    return jsonResponse(
+      {
+        error: isCorporate
+          ? "会社・店舗名、ご担当者名、またはLINE表示名が必須です"
+          : "お名前またはLINE表示名が必須です",
+      },
+      400
+    );
   }
+
+  const address = isCorporate
+    ? corporateAddress || personalAddress || genericAddress
+    : personalAddress || corporateAddress || genericAddress;
 
   const phoneDigits = normalizePhoneDigits(phone);
 
   // 3. 冪等キー生成＆重複送信チェック
   const explicitSubmissionId = pickField(body, ["submissionId", "receptionId"]);
-  const fingerprintSource = [timestamp, phoneDigits || customerName, address, serviceType, items, quantity].join("|");
+  const fingerprintSource = [
+    formType,
+    timestamp,
+    phoneDigits || customerName,
+    address,
+    serviceType,
+    isCorporate ? industry : items,
+    isCorporate ? collectionFrequency || preferredDate : quantity,
+  ].join("|");
   const fingerprintHash = await sha256Hex(fingerprintSource);
   const receptionId = explicitSubmissionId || `LINE-${fingerprintHash.slice(0, 12).toUpperCase()}`;
   const idempotencyMarker = `[LINE受付ID: ${receptionId}]`;
@@ -189,6 +284,7 @@ Deno.serve(async (req: Request) => {
       success: true,
       duplicated: true,
       isNewCustomer: false,
+      formType,
       receptionId,
       customerId: existingJob.customer_id,
       jobId: existingJob.id,
@@ -196,8 +292,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 4. 顧客マスター（customers）の名寄せ・新規登録
-  // deleted_at IS NULL の有効顧客のみ対象
+  // 4. 顧客マスター（customers）の名寄せ・新規登録（deleted_at IS NULL のみ対象）
   const { data: activeCustomers, error: customerQueryError } = await supabaseAdmin
     .from("customers")
     .select("id, name, phone, address")
@@ -255,36 +350,65 @@ Deno.serve(async (req: Request) => {
     customerId = insertedCustomer.id;
   }
 
-  // 5. 案件（jobs）作成：jobNotes.ts 互換 JSON で全12項目を保存
-  const receptionLines = [
-    `【公式LINE・Googleフォーム受付】`,
-    `受付種別: ${serviceType || "未選択"}`,
-    `お名前: ${name || "未入力"} / LINE表示名: ${lineDisplayName || "未入力"}`,
-    `電話番号: ${phone || "未入力"} / メール: ${email || "未入力"}`,
-    `回収先住所: ${address || "未入力"}`,
-    `ごみの種類: ${wasteType || "未入力"}`,
-    `廃棄したい品目: ${items || "未入力"} / 数量: ${quantity || "未入力"}`,
-    `過去利用: ${pastUsage || "未回答"}`,
-    `ご希望・ご質問: ${requests || "なし"}`,
-    `フォーム送信日時: ${timestamp || "不明"}${rowNumber ? ` (シート行: ${rowNumber})` : ""}`,
-    idempotencyMarker,
-  ];
+  // 5. 案件（jobs）作成：jobNotes.ts 互換 JSON で全回答項目を保存
+  const sheetLocationLabel = [sheetName ? `シート: ${sheetName}` : "", rowNumber ? `行: ${rowNumber}` : ""]
+    .filter(Boolean)
+    .join(" / ");
+  const submittedAtLine = `フォーム送信日時: ${timestamp || "不明"}${
+    sheetLocationLabel ? ` (${sheetLocationLabel})` : ""
+  }`;
+
+  const receptionLines = isCorporate
+    ? [
+        `【公式LINE・法人フォーム受付】`,
+        `受付種別: ${serviceType || "未選択"}`,
+        `会社・店舗名: ${companyName || "未入力"}`,
+        `ご担当者名: ${contactName || "未入力"} / LINE表示名: ${lineDisplayName || "未入力"}`,
+        `電話番号: ${phone || "未入力"} / メール: ${email || "未入力"}`,
+        `回収・排出場所住所: ${address || "未入力"}`,
+        `業種: ${industry || "未入力"}`,
+        `ごみの種類: ${wasteType || "未入力"}`,
+        ...(collectionFrequency ? [`ご希望の回収頻度: ${collectionFrequency}`] : []),
+        ...(collectionDays ? [`ご希望の回収曜日: ${collectionDays}`] : []),
+        ...(startDate ? [`開始ご希望日: ${startDate}`] : []),
+        ...(preferredDate ? [`回収ご希望日: ${preferredDate}`] : []),
+        `過去利用: ${pastUsage || "未回答"}`,
+        `ご希望・ご質問: ${requests || "なし"}`,
+        submittedAtLine,
+        idempotencyMarker,
+      ]
+    : [
+        `【公式LINE・個人フォーム受付】`,
+        `受付種別: ${serviceType || "未選択"}`,
+        `お名前: ${name || "未入力"} / LINE表示名: ${lineDisplayName || "未入力"}`,
+        `電話番号: ${phone || "未入力"} / メール: ${email || "未入力"}`,
+        `回収先住所: ${address || "未入力"}`,
+        `ごみの種類: ${wasteType || "未入力"}`,
+        `廃棄したい品目: ${items || "未入力"} / 数量: ${quantity || "未入力"}`,
+        `過去利用: ${pastUsage || "未回答"}`,
+        `ご希望・ご質問: ${requests || "なし"}`,
+        submittedAtLine,
+        idempotencyMarker,
+      ];
 
   const structuredNotes = {
     stepsData: {
       reception: {
         status: "済",
-        memo: "公式LINEフォームより自動受付",
-        worker: "公式LINE",
+        memo: isCorporate ? "公式LINE（法人）フォームより自動受付" : "公式LINE（個人）フォームより自動受付",
+        worker: isCorporate ? "公式LINE（法人）" : "公式LINE（個人）",
       },
     },
     signature: null,
     receptionNote: receptionLines.join("\n"),
   };
 
-  const title = buildReceptionTitle(serviceType, wasteType, items, quantity);
+  const title = isCorporate
+    ? buildCorporateTitle(serviceType, industry, wasteType, collectionFrequency, preferredDate)
+    : buildPersonalTitle(serviceType, wasteType, items, quantity);
   const receivedAtIso = parseReceivedAtIso(timestamp);
 
+  // 注: 開始ご希望日・回収ご希望日は顧客希望日であり確定作業日ではないため scheduled_date は NULL のままとする
   const { data: insertedJob, error: insertJobError } = await supabaseAdmin
     .from("jobs")
     .insert({
@@ -306,19 +430,22 @@ Deno.serve(async (req: Request) => {
   try {
     await supabaseAdmin.from("activity_logs").insert({
       profile_id: null,
-      staff_name: "公式LINE自動連携",
+      staff_name: isCorporate ? "公式LINE自動連携（法人）" : "公式LINE自動連携（個人）",
       staff_email: email || "line-webhook@system.local",
       action_type: "job_create",
-      description: `公式LINEフォームより案件「${insertedJob.title}」を自動登録（顧客: ${customerName} / ${
+      description: `公式LINE（${isCorporate ? "法人" : "個人"}）フォームより案件「${insertedJob.title}」を自動登録（顧客: ${customerName} / ${
         isNewCustomer ? "新規顧客" : "既存顧客"
       }）`,
       metadata: {
         source: "line_google_form",
+        formType,
         receptionId,
         jobId: insertedJob.id,
         customerId,
         isNewCustomer,
+        contactName: contactName || null,
         lineDisplayName: lineDisplayName || null,
+        sheetName: sheetName || null,
         rowNumber: rowNumber || null,
       },
     });
@@ -330,6 +457,7 @@ Deno.serve(async (req: Request) => {
     success: true,
     duplicated: false,
     isNewCustomer,
+    formType,
     receptionId,
     customerId,
     jobId: insertedJob.id,

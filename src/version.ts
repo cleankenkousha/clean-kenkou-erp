@@ -6,6 +6,6 @@
  * クライアントのキャッシュ状態を即座に確認できます。
  */
 
-export const APP_VERSION = 'v1.5.0'
-export const APP_BUILD_DATE = '2026.12.11-13:05'
-export const APP_DESCRIPTION = '公式LINE・Googleフォーム自動受付連携（Edge Function / GAS連携テンプレート・顧客名寄せ・LINE受付バッジ＆フォーム回答表示）対応'
+export const APP_VERSION = 'v1.5.1'
+export const APP_BUILD_DATE = '2026.12.11-13:15'
+export const APP_DESCRIPTION = '公式LINE・Googleフォーム連携 法人様フォーム（18列・重複見出し・複数シート）自動判別対応'

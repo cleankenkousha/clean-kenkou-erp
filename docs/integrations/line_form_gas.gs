@@ -1,37 +1,23 @@
 /**
  * Clean KENKOU ERP - 公式LINE・Googleフォーム受付 自動連携 Google Apps Script (GAS)
+ * 個人様フォーム（12列）・法人様フォーム（18列・重複見出し＆複数シート）両対応版
  *
  * 【機能】
- * 1. Googleフォーム送信時（onFormSubmit）に、最新行の12項目を Clean KENKOU ERP の Edge Function へリアルタイム送信
- * 2. スプレッドシート末尾に管理用3列（ERP連携ステータス / ERP連携日時 / ERP管理番号・結果）を自動追加・記録
- * 3. メニューから「最新行テスト送信」「未連携行の一括同期」「トリガー設定ガイド」を実行可能
+ * 1. Googleフォーム送信時（onFormSubmit）に、送信元のシート（個人／法人）を自動判定し Clean KENKOU ERP へ送信
+ * 2. 法人フォームでセクション分岐により発生する重複見出し（例：「業種」「ごみの種類」の複数列）を
+ *    空値で上書きせず自動マージして送信
+ * 3. スプレッドシート末尾に管理用3列（ERP連携ステータス / ERP連携日時 / ERP管理番号・結果）を自動追加・記録
+ * 4. メニューから「現在のシートテスト送信」「現在のシート未連携行送信」「全フォームシート一括送信」を実行可能
  *
  * 【セキュリティ注意】
  * WEBHOOK_SECRET は実運用キーをこのファイル（Git）に直書きせず、
- * GASエディタの「プロジェクトの設定 > スクリプト プロパティ」または GAS上の一時定数に設定してください。
+ * GASエディタの「プロジェクトの設定 > スクリプト プロパティ」または上部メニューから設定してください。
  */
 
 const ERP_CONFIG = {
   WEBHOOK_URL: 'https://cnwlcxfhxaugqtatibav.supabase.co/functions/v1/ingest-line-form',
   // スクリプトプロパティ 'ERP_WEBHOOK_SECRET' を優先参照し、未設定時のみ下記定数を使用します
   WEBHOOK_SECRET: 'PASTE_YOUR_WEBHOOK_SECRET_HERE',
-  SHEET_NAME: '', // 空文字の場合はアクティブシート / 先頭シートを対象
-};
-
-// スプレッドシートのフォーム質問12項目（完全一致ヘッダー名）
-const FORM_HEADERS = {
-  timestamp: 'タイムスタンプ',
-  email: 'メールアドレス',
-  serviceType: '質問1：ご希望のサービスを選択してください',
-  wasteType: 'ごみの種類',
-  items: '廃棄したい品目',
-  quantity: '数量',
-  name: 'お名前',
-  lineDisplayName: 'LINE表示名',
-  address: '回収先のご住所（山鹿市内に限ります）',
-  requests: 'ご希望・ご質問',
-  phone: '電話番号',
-  pastUsage: '過去に当社をご利用いただいたことはございますか？',
 };
 
 // GASが自動管理する連携結果列
@@ -41,14 +27,18 @@ const STATUS_HEADERS = {
   result: 'ERP管理番号・結果',
 };
 
+const STATUS_HEADER_SET = new Set(Object.values(STATUS_HEADERS));
+
 /**
  * スプレッドシートを開いたときにカスタムメニューを追加
  */
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Clean KENKOU ERP連携')
-    .addItem('最新行をテスト送信', 'testSendLatestRow')
-    .addItem('未連携行をすべて送信', 'syncUnsentRows')
+    .addItem('現在のシートの最新行をテスト送信', 'testSendLatestRow')
+    .addItem('現在のシートの未連携行を送信', 'syncUnsentRows')
+    .addItem('全フォームシート（個人・法人）の未連携行を一括送信', 'syncAllFormSheets')
+    .addSeparator()
     .addItem('Webhookシークレットをプロパティに設定', 'promptAndSaveSecret')
     .addToUi();
 }
@@ -75,15 +65,16 @@ function promptAndSaveSecret() {
 
 /**
  * Googleフォーム送信時トリガー用ハンドラ
- * ※ インストール型トリガー「スプレッドシートから > フォーム送信時」にこの関数を割り当ててください
+ * ※ 1つのスプレッドシート内の別シート（個人／法人）どちらのフォームから送信されても e.range.getSheet() で自動処理されます
  */
 function onFormSubmit(e) {
   try {
-    const sheet = getTargetSheet_(e && e.range ? e.range.getSheet() : null);
+    const sheet = e && e.range ? e.range.getSheet() : SpreadsheetApp.getActiveSheet();
+    if (!sheet || !isTargetFormSheet_(sheet)) return;
+
     const rowNumber = e && e.range ? e.range.getRow() : sheet.getLastRow();
     if (rowNumber <= 1) return;
 
-    // 送信直後に別プロセスと競合しないよう短時間ロック
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -97,11 +88,15 @@ function onFormSubmit(e) {
 }
 
 /**
- * メニュー用：最終行を手動テスト送信
+ * メニュー用：現在表示中シートの最終行を手動テスト送信
  */
 function testSendLatestRow() {
   const ui = SpreadsheetApp.getUi();
-  const sheet = getTargetSheet_(null);
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (!isTargetFormSheet_(sheet)) {
+    ui.alert('現在のシートはフォーム回答シート（タイムスタンプ＋お名前/会社・店舗名）として認識できません。対象シートを開いて実行してください。');
+    return;
+  }
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) {
     ui.alert('送信対象のデータ行がありません。');
@@ -110,22 +105,58 @@ function testSendLatestRow() {
   const outcome = sendRowToErp_(sheet, lastRow);
   ui.alert(
     outcome.ok
-      ? `送信完了（${lastRow}行目）\n${outcome.summary}`
-      : `送信エラー（${lastRow}行目）\n${outcome.summary}`
+      ? `送信完了（${sheet.getName()} / ${lastRow}行目）\n${outcome.summary}`
+      : `送信エラー（${sheet.getName()} / ${lastRow}行目）\n${outcome.summary}`
   );
 }
 
 /**
- * メニュー用：ステータスが空またはエラーの未連携行を一括同期
+ * メニュー用：現在表示中シートの未連携行を一括同期
  */
 function syncUnsentRows() {
   const ui = SpreadsheetApp.getUi();
-  const sheet = getTargetSheet_(null);
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) {
-    ui.alert('データ行がありません。');
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (!isTargetFormSheet_(sheet)) {
+    ui.alert('現在のシートはフォーム回答シートとして認識できません。対象シートを開いて実行してください。');
     return;
   }
+  const summary = syncSheetUnsentRows_(sheet);
+  ui.alert(
+    `未連携行の同期が完了しました（${sheet.getName()}）。\n成功/重複: ${summary.sentCount}件\nエラー: ${summary.errorCount}件`
+  );
+}
+
+/**
+ * メニュー用：スプレッドシート内の全フォーム回答シート（個人・法人）を一括同期
+ */
+function syncAllFormSheets() {
+  const ui = SpreadsheetApp.getUi();
+  const sheets = SpreadsheetApp.getActiveSpreadsheet().getSheets();
+  let totalSent = 0;
+  let totalErrors = 0;
+  const processedSheets = [];
+
+  sheets.forEach((sheet) => {
+    if (!isTargetFormSheet_(sheet)) return;
+    const res = syncSheetUnsentRows_(sheet);
+    totalSent += res.sentCount;
+    totalErrors += res.errorCount;
+    processedSheets.push(`${sheet.getName()} (成功/重複:${res.sentCount}, エラー:${res.errorCount})`);
+  });
+
+  if (processedSheets.length === 0) {
+    ui.alert('対象となるフォーム回答シートが見つかりませんでした。');
+    return;
+  }
+
+  ui.alert(
+    `全フォームシートの同期が完了しました。\n合計 成功/重複: ${totalSent}件 / エラー: ${totalErrors}件\n\n内訳:\n- ${processedSheets.join('\n- ')}`
+  );
+}
+
+function syncSheetUnsentRows_(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return { sentCount: 0, errorCount: 0 };
 
   const colMap = ensureStatusColumns_(sheet);
   const statusCol = colMap[STATUS_HEADERS.status];
@@ -142,12 +173,11 @@ function syncUnsentRows() {
     else errorCount++;
     Utilities.sleep(200);
   }
-
-  ui.alert(`未連携行の同期が完了しました。\n成功/重複: ${sentCount}件\nエラー: ${errorCount}件`);
+  return { sentCount, errorCount };
 }
 
 /**
- * 指定行のデータを読み取り、ERP Edge Function へ POST 送信
+ * 指定行のデータを読み取り、重複見出しを安全にマージして ERP Edge Function へ POST 送信
  */
 function sendRowToErp_(sheet, rowNumber) {
   const colMap = ensureStatusColumns_(sheet);
@@ -158,14 +188,34 @@ function sendRowToErp_(sheet, rowNumber) {
   const rowRecord = {};
   headers.forEach((h, idx) => {
     const key = String(h || '').trim();
-    if (key) {
-      rowRecord[key] = String(values[idx] || '').trim();
+    if (!key || STATUS_HEADER_SET.has(key)) return;
+
+    const val = String(values[idx] || '').trim();
+    if (!val) return; // 空セルは既存値を上書きしない（重複見出し対策）
+
+    if (!rowRecord[key]) {
+      rowRecord[key] = val;
+    } else if (rowRecord[key] !== val) {
+      // 同一見出し（「業種」「ごみの種類」等）に両方別値が入っている場合は連結
+      const existingParts = rowRecord[key].split(' / ');
+      if (!existingParts.includes(val)) {
+        rowRecord[key] = `${rowRecord[key]} / ${val}`;
+      }
     }
   });
 
-  // タイムスタンプと最低限の識別情報がない空行はスキップ
-  if (!rowRecord[FORM_HEADERS.name] && !rowRecord[FORM_HEADERS.lineDisplayName] && !rowRecord[FORM_HEADERS.phone]) {
-    const msg = 'スキップ（お名前・LINE表示名・電話番号が未入力）';
+  const formType = detectFormType_(headers);
+
+  // 個人・法人どちらの識別情報も空の行はスキップ
+  const hasIdentifier = Boolean(
+    rowRecord['お名前'] ||
+      rowRecord['会社・店舗名'] ||
+      rowRecord['ご担当者名'] ||
+      rowRecord['LINE表示名'] ||
+      rowRecord['電話番号']
+  );
+  if (!hasIdentifier) {
+    const msg = 'スキップ（氏名・会社名・LINE表示名・電話番号がすべて未入力）';
     writeRowStatus_(sheet, rowNumber, colMap, '対象外', msg);
     return { ok: false, summary: msg };
   }
@@ -178,6 +228,7 @@ function sendRowToErp_(sheet, rowNumber) {
   }
 
   const payload = Object.assign({}, rowRecord, {
+    formType: formType,
     rowNumber: rowNumber,
     spreadsheetId: sheet.getParent().getId(),
     sheetName: sheet.getName(),
@@ -204,13 +255,14 @@ function sendRowToErp_(sheet, rowNumber) {
     }
 
     if (code >= 200 && code < 300 && json.success) {
+      const formLabel = json.formType === 'corporate' ? '法人' : '個人';
       if (json.duplicated) {
-        const msg = `重複スキップ (${json.receptionId || ''}) / 案件ID: ${json.jobId || '-'}`;
+        const msg = `[${formLabel}] 重複スキップ (${json.receptionId || ''}) / 案件ID: ${json.jobId || '-'}`;
         writeRowStatus_(sheet, rowNumber, colMap, '重複スキップ', msg);
         return { ok: true, summary: msg };
       }
       const customerBadge = json.isNewCustomer ? '新規顧客登録' : '既存顧客紐付';
-      const msg = `${customerBadge} (${json.receptionId || ''}) / 案件ID: ${json.jobId || '-'} / 顧客ID: ${json.customerId || '-'}`;
+      const msg = `[${formLabel}] ${customerBadge} (${json.receptionId || ''}) / 案件ID: ${json.jobId || '-'} / 顧客ID: ${json.customerId || '-'}`;
       writeRowStatus_(sheet, rowNumber, colMap, '連携済', msg);
       return { ok: true, summary: msg };
     }
@@ -225,19 +277,35 @@ function sendRowToErp_(sheet, rowNumber) {
   }
 }
 
+function detectFormType_(headers) {
+  const headerSet = new Set(headers.map((h) => String(h || '').trim()));
+  if (
+    headerSet.has('会社・店舗名') ||
+    headerSet.has('ご担当者名') ||
+    headerSet.has('回収場所・排出場所の住所')
+  ) {
+    return 'corporate';
+  }
+  return 'personal';
+}
+
+function isTargetFormSheet_(sheet) {
+  if (!sheet || sheet.getLastColumn() < 2) return false;
+  const headers = sheet
+    .getRange(1, 1, 1, sheet.getLastColumn())
+    .getDisplayValues()[0]
+    .map((h) => String(h || '').trim());
+  const headerSet = new Set(headers);
+  return (
+    headerSet.has('タイムスタンプ') &&
+    (headerSet.has('お名前') || headerSet.has('会社・店舗名') || headerSet.has('ご担当者名'))
+  );
+}
+
 function getWebhookSecret_() {
   const prop = PropertiesService.getScriptProperties().getProperty('ERP_WEBHOOK_SECRET');
   if (prop && prop.trim()) return prop.trim();
   return (ERP_CONFIG.WEBHOOK_SECRET || '').trim();
-}
-
-function getTargetSheet_(fallbackSheet) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (ERP_CONFIG.SHEET_NAME) {
-    const named = ss.getSheetByName(ERP_CONFIG.SHEET_NAME);
-    if (named) return named;
-  }
-  return fallbackSheet || ss.getActiveSheet() || ss.getSheets()[0];
 }
 
 function ensureStatusColumns_(sheet) {

@@ -1,23 +1,23 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-11 13:05
+**最終更新日時**: 2026-12-11 13:15
 
-**現在のバージョン**: v1.5.0
+**現在のバージョン**: v1.5.1
 
 **ステータス**:
-**公式LINE・Googleフォーム受付自動連携（v1.5.0）**を実装し、Edge Function `ingest-line-form` デプロイ・GASテンプレート作成・`LINE`バッジ＆受付メモ表示対応・本番ビルド検証を完了。
+**公式LINE・Googleフォーム自動受付連携 個人12列＋法人18列・複数シート対応（v1.5.1）**を実装し、Edge Function `ingest-line-form` Version 2 デプロイ・GASテンプレート更新・`LINE法人`/`LINE個人`バッジ対応・本番ビルド検証を完了。
 
 ---
 
-## 0. 本日のアップデート（2026-12-11 / v1.5.0）
+## 0. 本日のアップデート（2026-12-11 / v1.5.0〜v1.5.1）
 
-1. **公式LINE・Googleフォーム連携用 Webhook Edge Function (`ingest-line-form`)**:
+1. **公式LINE・Googleフォーム連携用 Webhook Edge Function (`ingest-line-form` Version 2)**:
    * `public.webhook_secrets` テーブル（RLS有効・`anon`/`authenticated`全権限剥奪）に `line_form_webhook` の SHA-256 ハッシュを保持し、`X-Webhook-Secret` ヘッダーで安全に認証（`verify_jwt: false`）。
-   * 12列のフォーム項目を受信し、`[LINE受付ID: ...]` による重複スキップ、`customers` への電話番号/顧客名名寄せ（`deleted_at IS NULL` 対象）＆不足情報補完・新規顧客登録、`jobs` への `status: 'received'` 登録（`jobNotes.ts` 互換 JSON）、`activity_logs` 記録を実行。
+   * 個人（12列）・法人（18列）を自動判別し、法人案件は `会社・店舗名` を顧客名として `customers` に名寄せ/新規登録し、`【LINE・法人】` / `【LINE・個人】` タイトルで `jobs`（`status: 'received'`, `scheduled_date: null`）を自動起票。
 2. **Google Apps Script (GAS) 連携テンプレート (`docs/integrations/line_form_gas.gs`)**:
-   * `onFormSubmit` 自動送信、管理メニュー（最新行テスト送信・未連携行一括同期・シークレットプロパティ保存）、スプレッドシート末尾3列への連携ステータス自動記録に対応。
+   * 同一スプレッドシート内の別シート（個人シート／法人シート）を `onFormSubmit(e)` で自動判別・送信し、法人フォーム特有の重複見出し（`業種`・`ごみの種類` の2列）の空値上書きを防止。メニューから全フォームシート一括同期も可能。
 3. **ERP画面 UI 対応**:
-   * `KanbanBoard.tsx` / `Jobs.tsx` に `#06C755` の `LINE` バッジを追加し、`TaskDetailModal.tsx` に `受付メモ・フォーム回答内容` セクションを追加。
+   * [jobNotes.ts](file:///c:/Users/有限会社山鹿健康社/Desktop/ちばG/AI/Clean%20KENKOU%20ERP/src/lib/jobNotes.ts) に `getLineReceptionBadge` を追加し、`KanbanBoard.tsx` / `Jobs.tsx` / `TaskDetailModal.tsx` で `LINE法人`・`LINE個人`・`LINE` バッジを表示区分。
 
 ---
 
@@ -55,8 +55,8 @@
 | データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 12 稼働中 | `verify_jwt: true` |
-| Edge Function `ingest-line-form` | Version 1 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証） |
-| フロントエンド（Netlify 本番環境） | **v1.5.0 反映済** | 公式LINE・Googleフォーム自動連携対応済 |
+| Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
+| フロントエンド（Netlify 本番環境） | **v1.5.1 反映済** | 公式LINE（個人・法人）Googleフォーム自動連携対応済 |
 
 ### 今後の運用確認タスク
 1. **D日報用 `daily_report_*` テーブルの RLS 方針確認**: 同居する `daily_report_*` 6テーブルは D日報アプリ側の通信維持のため `{anon, authenticated}` のまま維持中。

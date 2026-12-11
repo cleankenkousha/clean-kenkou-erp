@@ -166,3 +166,34 @@ export const mergeJobNotes = (
 
   return JSON.stringify(merged)
 }
+
+export type LineReceptionType = 'corporate' | 'personal' | 'legacy' | null
+
+export function getLineReceptionType(
+  title?: string | null,
+  rawNotes?: string | null
+): LineReceptionType {
+  const t = title || ''
+  const n = rawNotes || ''
+  if (t.startsWith('【LINE・法人】') || n.includes('【公式LINE・法人')) return 'corporate'
+  if (t.startsWith('【LINE・個人】') || n.includes('【公式LINE・個人')) return 'personal'
+  if (t.startsWith('【LINE】') || n.includes('【公式LINE')) return 'legacy'
+  return null
+}
+
+export function getLineReceptionBadge(
+  title?: string | null,
+  rawNotes?: string | null
+): { type: Exclude<LineReceptionType, null>; label: string; className: string } | null {
+  const type = getLineReceptionType(title, rawNotes)
+  if (type === 'corporate') {
+    return { type, label: 'LINE法人', className: 'bg-teal-700 text-white' }
+  }
+  if (type === 'personal') {
+    return { type, label: 'LINE個人', className: 'bg-[#06C755] text-white' }
+  }
+  if (type === 'legacy') {
+    return { type, label: 'LINE', className: 'bg-[#06C755] text-white' }
+  }
+  return null
+}

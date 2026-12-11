@@ -15,6 +15,7 @@ import {
 } from '@dnd-kit/core'
 import { StepsData } from './PrintArea'
 import { JobStatus } from '../../types'
+import { getLineReceptionBadge } from '../../lib/jobNotes'
 
 export type ProcessLane =
   | '未着手'
@@ -264,9 +265,7 @@ const TaskCardContent: React.FC<TaskCardProps> = ({
     task.stepsData &&
     (task.stepsData.estimate_schedule?.status === '見積不要' ||
       task.stepsData.estimate_schedule?.status === '不要')
-  const isLineReception =
-    (task.taskType || '').startsWith('【LINE】') ||
-    (task.rawNotes || '').includes('【公式LINE')
+  const lineBadge = getLineReceptionBadge(task.taskType, task.rawNotes)
 
   const displayDate = task.updatedAt
     ? formatDateForDisplay(parseDateSafely(task.updatedAt))
@@ -306,9 +305,9 @@ const TaskCardContent: React.FC<TaskCardProps> = ({
             {task.customer}
           </div>
           <div className="flex items-center space-x-1 flex-shrink-0">
-            {isLineReception && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white shadow-sm">
-                LINE
+            {lineBadge && (
+              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold shadow-sm ${lineBadge.className}`}>
+                {lineBadge.label}
               </span>
             )}
             {isEstimateUnnecessary && (

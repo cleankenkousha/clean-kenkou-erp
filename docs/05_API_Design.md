@@ -53,7 +53,8 @@
 * **通信** : フロントエンド（Settings） → Edge Function (`manage-staff-auth`) → Supabase Auth Admin API & `public.profiles` 更新 → フロントエンド
 
 #### 4.4 `POST /ingest-line-form` (`verify_jwt: false` / `X-Webhook-Secret` 認証)
-* **用途** : 公式LINE → Googleフォーム → Googleスプレッドシート（GAS `onFormSubmit` / 一括同期）から送信される受付データ（12項目）を受信し、`customers` への名寄せ・新規登録と `jobs`（`status: 'received'`）の自動起票を行う。
+* **用途** : 公式LINE → Googleフォーム → Googleスプレッドシート（GAS `onFormSubmit` / 一括同期）から送信される受付データ（個人12項目・法人18項目の別シート運用を自動判別）を受信し、`customers` への名寄せ・新規登録と `jobs`（`status: 'received'`）の自動起票を行う。
+* **法人重複ヘッダー＆複数シート対応** : 法人フォームでセクション分岐により発生する同名列（`業種`・`ごみの種類` 等）は GAS 側で空値上書きを防ぎ `' / '` で自動統合する。顧客名は法人時は `会社・店舗名` を優先登録し、確定作業日未定のため `scheduled_date` は `NULL` のまま `receptionNote` へ全希望項目を保存する。
 * **認証方式** : HTTPヘッダー `X-Webhook-Secret` の値を SHA-256 ハッシュ化し、`public.webhook_secrets` (`key = 'line_form_webhook'`) のハッシュ値と定数時間比較で検証する（認証失敗時は HTTP 401）。
 * **冪等性・重複防止** : 入力情報から一意の `[LINE受付ID: LINE-...]` を生成して `jobs.notes` 内を検索し、同一送信が既に登録済みの場合は重複作成せず `duplicated: true` を返す。
 * **通信** : Google Apps Script (`docs/integrations/line_form_gas.gs`) → Edge Function (`ingest-line-form`) → `public.customers` / `public.jobs` / `public.activity_logs`

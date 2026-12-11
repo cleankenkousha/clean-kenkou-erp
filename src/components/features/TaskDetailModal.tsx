@@ -7,7 +7,7 @@ import { MapLink } from '../ui/MapLink'
 import { InitialQuoteData } from './MobileQuoteModal'
 import { SignaturePadModal } from './SignaturePadModal'
 import { InvoiceModal } from './InvoiceModal'
-import { parseJobNotes } from '../../lib/jobNotes'
+import { parseJobNotes, getLineReceptionBadge } from '../../lib/jobNotes'
 
 const getTodayLocalDateStr = (): string => {
   const d = new Date()
@@ -146,6 +146,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   const parsedRawNotes = parseJobNotes(task.rawNotes)
   const formalQuoteTotal = parsedRawNotes.quoteGrandTotal
   const receptionNote = parsedRawNotes.receptionNote
+  const lineBadge = getLineReceptionBadge(task.taskType, task.rawNotes)
 
   const handleOpenQuoteForThisTask = () => {
     if (onOpenQuoteWithData && task) {
@@ -574,9 +575,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
             <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 mb-4 shadow-sm">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white">
-                    LINE
-                  </span>
+                  {lineBadge && (
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${lineBadge.className}`}>
+                      {lineBadge.label}
+                    </span>
+                  )}
                   受付メモ・フォーム回答内容
                 </span>
               </div>
