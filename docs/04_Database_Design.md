@@ -71,6 +71,15 @@
 * `metadata`: 補足情報 (JSONB)
 * `created_at`: 記録日時
 
+### 2.5 webhook_secrets (Webhook認証シークレット管理)
+
+公式LINE・Googleフォーム連携などの外部Webhookエンドポイントが利用するシークレットのSHA-256ハッシュを保持する管理テーブル。
+
+* `key`: TEXT (Primary Key、例：`line_form_webhook`)
+* `secret_hash`: TEXT (WebhookシークレットのSHA-256ハッシュ値)
+* `updated_at`: 更新日時
+* **セキュリティ制御**: RLS有効化の上、`anon` / `authenticated` ロールからの全権限を `REVOKE` し、`service_role`（Edge Function内部）のみから参照可能とする。
+
 ## 第3章：拡張テーブル定義（Phase2以降向け設計）
 
 ### 3.1 spot_collections (スポット回収実績)

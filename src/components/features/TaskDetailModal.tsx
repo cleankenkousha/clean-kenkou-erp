@@ -143,7 +143,9 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   if (!isOpen || !task) return null
 
-  const formalQuoteTotal = parseJobNotes(task.rawNotes).quoteGrandTotal
+  const parsedRawNotes = parseJobNotes(task.rawNotes)
+  const formalQuoteTotal = parsedRawNotes.quoteGrandTotal
+  const receptionNote = parsedRawNotes.receptionNote
 
   const handleOpenQuoteForThisTask = () => {
     if (onOpenQuoteWithData && task) {
@@ -566,6 +568,23 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* 公式LINE・受付メモセクション */}
+          {receptionNote && (
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 mb-4 shadow-sm">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white">
+                    LINE
+                  </span>
+                  受付メモ・フォーム回答内容
+                </span>
+              </div>
+              <pre className="text-xs text-slate-700 whitespace-pre-wrap font-sans leading-relaxed m-0">
+                {receptionNote}
+              </pre>
+            </div>
+          )}
 
           {/* 電子サイン（お客様受領署名）セクション */}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 shadow-sm">

@@ -319,3 +319,16 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_login_staff_list() TO anon, authenticated;
+
+-- -----------------------------------------------------------------
+-- 6. Webhook認証シークレット管理テーブル (Edge Function専用)
+-- -----------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.webhook_secrets (
+    key TEXT PRIMARY KEY,
+    secret_hash TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.webhook_secrets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.webhook_secrets FROM anon, authenticated;

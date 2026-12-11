@@ -51,3 +51,9 @@
 
 * **役割** : システム設定画面から、架空メールアドレス（例: `chiba@kenkou.co.jp`）を含む社内スタッフのログインアカウント作成（メール確認自動完了: `email_confirm: true`）およびパスワード直接変更を Supabase Admin API 経由で実行する。
 * **通信** : フロントエンド（Settings） → Edge Function (`manage-staff-auth`) → Supabase Auth Admin API & `public.profiles` 更新 → フロントエンド
+
+#### 4.4 `POST /ingest-line-form` (`verify_jwt: false` / `X-Webhook-Secret` 認証)
+* **用途** : 公式LINE → Googleフォーム → Googleスプレッドシート（GAS `onFormSubmit` / 一括同期）から送信される受付データ（12項目）を受信し、`customers` への名寄せ・新規登録と `jobs`（`status: 'received'`）の自動起票を行う。
+* **認証方式** : HTTPヘッダー `X-Webhook-Secret` の値を SHA-256 ハッシュ化し、`public.webhook_secrets` (`key = 'line_form_webhook'`) のハッシュ値と定数時間比較で検証する（認証失敗時は HTTP 401）。
+* **冪等性・重複防止** : 入力情報から一意の `[LINE受付ID: LINE-...]` を生成して `jobs.notes` 内を検索し、同一送信が既に登録済みの場合は重複作成せず `duplicated: true` を返す。
+* **通信** : Google Apps Script (`docs/integrations/line_form_gas.gs`) → Edge Function (`ingest-line-form`) → `public.customers` / `public.jobs` / `public.activity_logs`

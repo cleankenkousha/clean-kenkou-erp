@@ -264,6 +264,9 @@ const TaskCardContent: React.FC<TaskCardProps> = ({
     task.stepsData &&
     (task.stepsData.estimate_schedule?.status === '見積不要' ||
       task.stepsData.estimate_schedule?.status === '不要')
+  const isLineReception =
+    (task.taskType || '').startsWith('【LINE】') ||
+    (task.rawNotes || '').includes('【公式LINE')
 
   const displayDate = task.updatedAt
     ? formatDateForDisplay(parseDateSafely(task.updatedAt))
@@ -303,6 +306,11 @@ const TaskCardContent: React.FC<TaskCardProps> = ({
             {task.customer}
           </div>
           <div className="flex items-center space-x-1 flex-shrink-0">
+            {isLineReception && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white shadow-sm">
+                LINE
+              </span>
+            )}
             {isEstimateUnnecessary && (
               <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
                 見積不要

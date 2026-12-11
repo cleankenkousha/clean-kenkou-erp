@@ -763,6 +763,8 @@ export const Jobs: React.FC = () => {
               const badge = getJobBadge(job)
               const canCreateQuote = ['received', 'quoting', 'pending'].includes(job.status)
               const existingQuoteData = parseQuoteDataFromJob(job)
+              const isLineReception =
+                (job.title || '').startsWith('【LINE】') || (job.notes || '').includes('【公式LINE')
 
               return (
                 <div
@@ -776,6 +778,11 @@ export const Jobs: React.FC = () => {
                       <span className={`inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold border ${badge.style} flex-shrink-0`}>
                         {badge.label}
                       </span>
+                      {isLineReception && (
+                        <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#06C755] text-white flex-shrink-0">
+                          LINE
+                        </span>
+                      )}
                       <h3 className="font-bold text-xs text-main truncate leading-tight">{job.title}</h3>
                       <span className="text-[11px] text-slate-500 truncate flex-shrink-0 font-medium">
                         ({job.customers?.name || '名称未設定'})
@@ -891,7 +898,12 @@ export const Jobs: React.FC = () => {
                       {/* 省略... (後続の操作ボタンで使用) */}
                       {/* 案件タイトル */}
                       <td className="py-2 px-3 font-semibold text-main">
-                        <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          {((job.title || '').startsWith('【LINE】') || (job.notes || '').includes('【公式LINE')) && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#06C755] text-white flex-shrink-0">
+                              LINE
+                            </span>
+                          )}
                           <p className="group-hover:text-blue-600 transition-colors font-bold">
                             {job.title}
                           </p>
