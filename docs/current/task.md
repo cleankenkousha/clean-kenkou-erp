@@ -1,11 +1,11 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-15 14:30
+**最終更新日時**: 2026-12-15 14:48
 
-**現在のバージョン**: v1.5.2
+**現在のバージョン**: v1.5.3
 
 **ステータス**:
-**AI写真見積 Gemini モデル最新化＆自動フォールバック（`gemini-analyze` v13）および新バージョン更新通知バナー・AIバージョン更新アドバイスルール化（v1.5.2）**を実装・本番ビルド＆GitHub（Netlify）反映完了。
+**AI写真見積の高速・安定化（`gemini-analyze` v14：`gemini-3.5-flash-lite` 最優先＋25秒タイムアウト）および新バージョン更新通知バナー・AIバージョン更新アドバイスルール化（v1.5.3）**を実装・本番ビルド＆GitHub（Netlify）反映完了。
 
 ---
 
@@ -65,9 +65,9 @@
 | :--- | :--- | :--- |
 | データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
-| Edge Function `gemini-analyze` | Version 13 稼働中 | `verify_jwt: true`（`gemini-3.8-flash` / `gemini-3.5-flash-lite` + 動的フォールバック対応） |
+| Edge Function `gemini-analyze` | Version 14 稼働中 | `verify_jwt: true`（`gemini-3.5-flash-lite` 最優先・25秒タイムアウト・動的フォールバック対応） |
 | Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
-| フロントエンド（Netlify 本番環境） | **v1.5.2 反映済** | AI写真見積モデル最新化＆新バージョン更新通知バナー対応済 |
+| フロントエンド（Netlify 本番環境） | **v1.5.3 反映済** | AI写真見積高速・安定化＆新バージョン更新通知バナー対応済 |
 
 ---
 
