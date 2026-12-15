@@ -207,17 +207,8 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
       })
     }
 
-    // 利用可能なモデル候補（実在モデルのみ・高負荷503や障害時に自動フォールバック）
-    const candidateModels = [
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash',
-    ]
-
-    let textOutput = ''
-    let lastError = ''
-
-    for (const model of candidateModels) {
+    // 単一モデルの呼び出し共通ヘルパー
+    const tryGenerateWithModel = async (model: string): Promise<{ text: string; error: string }> => {
       try {
         console.log(`Geminiモデル [${model}] で解析を試行中...`)
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
@@ -237,34 +228,105 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
         if (res.ok) {
           const resJson = await res.json()
           const candidateParts = resJson.candidates?.[0]?.content?.parts
+          let extracted = ''
           if (Array.isArray(candidateParts)) {
             // 思考モデルの thought パートを除外して回答テキストを取得
             const answerPart = candidateParts.find(
               (p: any) => typeof p?.text === 'string' && p.text.trim().length > 0 && !p.thought
             )
-            textOutput = answerPart?.text || ''
+            extracted = answerPart?.text || ''
           }
-          if (textOutput) {
+          if (extracted) {
             console.log(`モデル [${model}] での解析に成功しました`)
+            return { text: extracted, error: '' }
+          }
+          return { text: '', error: 'AIから有効な応答テキストが返されませんでした' }
+        }
+
+        const errJson = await res.json().catch(() => ({}))
+        const errMsg = errJson?.error?.message || `HTTP ${res.status}`
+        console.warn(`モデル [${model}] 失敗 (${res.status}): ${errMsg}`)
+        return { text: '', error: errMsg }
+      } catch (callErr: any) {
+        const errMsg = callErr.message || String(callErr)
+        console.warn(`モデル [${model}] 例外: ${errMsg}`)
+        return { text: '', error: errMsg }
+      }
+    }
+
+    // 静的候補が全滅した際に利用可能な最新Flashモデルを自動検出するフォールバック
+    const discoverFallbackFlashModels = async (triedModels: Set<string>): Promise<string[]> => {
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`)
+        if (!listRes.ok) return []
+        const listJson = await listRes.json()
+        const models: any[] = Array.isArray(listJson?.models) ? listJson.models : []
+        return models
+          .filter((m) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map((m) => String(m?.name || '').replace(/^models\//, ''))
+          .filter(
+            (id) =>
+              id.includes('flash') &&
+              !triedModels.has(id) &&
+              !/tts|audio|embedding|image|live|computer-use|robotics|exp/i.test(id)
+          )
+          .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+          .slice(0, 3)
+      } catch (e) {
+        console.warn('利用可能モデル一覧の自動取得に失敗:', e)
+        return []
+      }
+    }
+
+    // 利用可能なモデル候補（Google API推奨の現行モデル＋自動検出フォールバック）
+    const candidateModels = [
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-latest',
+    ]
+
+    let textOutput = ''
+    let modelUsed = ''
+    let lastError = ''
+    const triedModels = new Set<string>()
+
+    for (const model of candidateModels) {
+      triedModels.add(model)
+      const attempt = await tryGenerateWithModel(model)
+      if (attempt.text) {
+        textOutput = attempt.text
+        modelUsed = model
+        break
+      }
+      lastError = attempt.error
+    }
+
+    // 全静的候補が失敗した場合、利用可能なFlashモデルを動的取得して再試行
+    if (!textOutput) {
+      const dynamicModels = await discoverFallbackFlashModels(triedModels)
+      if (dynamicModels.length > 0) {
+        console.log(`動的検出モデルへフォールバック試行: ${dynamicModels.join(', ')}`)
+        for (const model of dynamicModels) {
+          const attempt = await tryGenerateWithModel(model)
+          if (attempt.text) {
+            textOutput = attempt.text
+            modelUsed = model
             break
           }
-          lastError = 'AIから有効な応答テキストが返されませんでした'
-        } else {
-          const errJson = await res.json().catch(() => ({}))
-          lastError = errJson?.error?.message || `HTTP ${res.status}`
-          console.warn(`モデル [${model}] 失敗 (${res.status}): ${lastError}`)
+          lastError = attempt.error
         }
-      } catch (callErr: any) {
-        lastError = callErr.message || String(callErr)
-        console.warn(`モデル [${model}] 例外: ${lastError}`)
       }
     }
 
     if (!textOutput) {
       console.error('全モデルでのGemini解析に失敗:', lastError)
+      const isModelRetired = /no longer available|not found/i.test(lastError)
+      const userFriendlyError = isModelRetired
+        ? `AIモデルの更新が必要です。(${lastError})`
+        : `AI解析サーバーが現在混み合っています。(${lastError})。少し時間をおいて再度お試しください。`
       return new Response(
         JSON.stringify({
-          error: `AI解析サーバーが現在混み合っています。(${lastError})。少し時間をおいて再度お試しください。`,
+          error: userFriendlyError,
           items: []
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -319,7 +381,7 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
         }
       })
 
-    return new Response(JSON.stringify({ items }), {
+    return new Response(JSON.stringify({ items, modelUsed }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err: any) {

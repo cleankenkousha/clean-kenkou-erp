@@ -1,6 +1,6 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-11 17:25
+**最終更新日時**: 2026-12-15 14:25
 
 **現在のバージョン**: v1.5.1
 
@@ -65,7 +65,7 @@
 | :--- | :--- | :--- |
 | データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
-| Edge Function `gemini-analyze` | Version 12 稼働中 | `verify_jwt: true` |
+| Edge Function `gemini-analyze` | Version 13 稼働中 | `verify_jwt: true`（`gemini-3.8-flash` / `gemini-3.5-flash-lite` + 動的フォールバック対応） |
 | Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
 | フロントエンド（Netlify 本番環境） | **v1.5.1 反映済** | 公式LINE（個人・法人）Googleフォーム自動連携対応済（ローカルに整理コミットあり） |
 
