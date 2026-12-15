@@ -1,11 +1,11 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-15 14:48
+**最終更新日時**: 2026-12-15 17:51
 
-**現在のバージョン**: v1.5.3
+**現在のバージョン**: v1.5.4
 
 **ステータス**:
-**AI写真見積の高速・安定化（`gemini-analyze` v14：`gemini-3.5-flash-lite` 最優先＋25秒タイムアウト）および新バージョン更新通知バナー・AIバージョン更新アドバイスルール化（v1.5.3）**を実装・本番ビルド＆GitHub（Netlify）反映完了。
+**公式LINE連携の顧客名寄せ厳格化・既定欄自動反映＆受付メモ重複整理（`ingest-line-form` v3 / `v1.5.4`）**を本番デプロイ・GitHub（Netlify）反映完了。
 
 ---
 
@@ -67,7 +67,7 @@
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 14 稼働中 | `verify_jwt: true`（`gemini-3.5-flash-lite` 最優先・25秒タイムアウト・動的フォールバック対応） |
 | Edge Function `ingest-line-form` | Version 3 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別・名寄せ厳格化＆メモ重複整理済） |
-| フロントエンド（Netlify 本番環境） | **v1.5.3 反映済** | AI写真見積高速・安定化＆新バージョン更新通知バナー対応済 |
+| フロントエンド（Netlify 本番環境） | **v1.5.4 反映済** | LINE名寄せ厳格化＆メモ重複整理・AI見積高速化・更新通知バナー対応済 |
 
 ---
 
