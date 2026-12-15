@@ -207,8 +207,11 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
       })
     }
 
-    // 単一モデルの呼び出し共通ヘルパー
+    // 単一モデルの呼び出し共通ヘルパー（タイムアウト付きでハング・546を防止）
+    const MODEL_TIMEOUT_MS = 25000
     const tryGenerateWithModel = async (model: string): Promise<{ text: string; error: string }> => {
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS)
       try {
         console.log(`Geminiモデル [${model}] で解析を試行中...`)
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
@@ -216,6 +219,7 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig: {
@@ -248,16 +252,23 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
         console.warn(`モデル [${model}] 失敗 (${res.status}): ${errMsg}`)
         return { text: '', error: errMsg }
       } catch (callErr: any) {
-        const errMsg = callErr.message || String(callErr)
+        const isTimeout = callErr?.name === 'AbortError'
+        const errMsg = isTimeout ? `タイムアウト (${MODEL_TIMEOUT_MS / 1000}秒)` : (callErr.message || String(callErr))
         console.warn(`モデル [${model}] 例外: ${errMsg}`)
         return { text: '', error: errMsg }
+      } finally {
+        clearTimeout(timeoutId)
       }
     }
 
     // 静的候補が全滅した際に利用可能な最新Flashモデルを自動検出するフォールバック
     const discoverFallbackFlashModels = async (triedModels: Set<string>): Promise<string[]> => {
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 8000)
       try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`)
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+          signal: controller.signal,
+        })
         if (!listRes.ok) return []
         const listJson = await listRes.json()
         const models: any[] = Array.isArray(listJson?.models) ? listJson.models : []
@@ -275,14 +286,16 @@ JSON配列(JSON Array)のみを出力してください。マークダウンの�
       } catch (e) {
         console.warn('利用可能モデル一覧の自動取得に失敗:', e)
         return []
+      } finally {
+        clearTimeout(timeoutId)
       }
     }
 
-    // 利用可能なモデル候補（Google API推奨の現行モデル＋自動検出フォールバック）
+    // 利用可能なモデル候補（高速・安定な gemini-3.5-flash-lite を最優先、高負荷503や障害時に自動フォールバック）
     const candidateModels = [
-      'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
       'gemini-flash-latest',
+      'gemini-3.8-flash',
     ]
 
     let textOutput = ''
