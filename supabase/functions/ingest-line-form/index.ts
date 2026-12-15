@@ -316,7 +316,15 @@ Deno.serve(async (req: Request) => {
   if (!matchedCustomer && activeCustomers) {
     const normalizedInputName = customerName.replace(/\s+/g, "");
     matchedCustomer =
-      activeCustomers.find((c) => (c.name || "").replace(/\s+/g, "") === normalizedInputName) ?? null;
+      activeCustomers.find((c) => {
+        if ((c.name || "").replace(/\s+/g, "") !== normalizedInputName) return false;
+        // フォーム側に電話番号があるのに、既存顧客に別の電話番号が登録済みの場合は同姓同名の別顧客とみなす
+        if (phoneDigits) {
+          const cDigits = normalizePhoneDigits(c.phone || "");
+          if (cDigits.length > 0 && cDigits !== phoneDigits) return false;
+        }
+        return true;
+      }) ?? null;
   }
 
   let customerId = "";
@@ -325,8 +333,9 @@ Deno.serve(async (req: Request) => {
   if (matchedCustomer) {
     customerId = matchedCustomer.id;
     const patch: Record<string, unknown> = {};
-    if (!matchedCustomer.phone && phone) patch.phone = phone;
-    if (!matchedCustomer.address && address) patch.address = address;
+    // 同一電話番号のリピーター等へ最新の連絡先・住所が送信された場合は、既定の顧客欄も最新値へ自動反映
+    if (phone && phone !== (matchedCustomer.phone || "")) patch.phone = phone;
+    if (address && address !== (matchedCustomer.address || "")) patch.address = address;
     if (Object.keys(patch).length > 0) {
       patch.updated_at = new Date().toISOString();
       await supabaseAdmin.from("customers").update(patch).eq("id", customerId);
@@ -358,14 +367,13 @@ Deno.serve(async (req: Request) => {
     sheetLocationLabel ? ` (${sheetLocationLabel})` : ""
   }`;
 
+  // 名前（会社・店舗名）・電話番号・住所は既定の顧客欄へ転記されるため、メモ欄には補足項目のみスッキリ表示
   const receptionLines = isCorporate
     ? [
         `【公式LINE・法人フォーム受付】`,
         `受付種別: ${serviceType || "未選択"}`,
-        `会社・店舗名: ${companyName || "未入力"}`,
         `ご担当者名: ${contactName || "未入力"} / LINE表示名: ${lineDisplayName || "未入力"}`,
-        `電話番号: ${phone || "未入力"} / メール: ${email || "未入力"}`,
-        `回収・排出場所住所: ${address || "未入力"}`,
+        `メール: ${email || "未入力"}`,
         `業種: ${industry || "未入力"}`,
         `ごみの種類: ${wasteType || "未入力"}`,
         ...(collectionFrequency ? [`ご希望の回収頻度: ${collectionFrequency}`] : []),
@@ -380,9 +388,7 @@ Deno.serve(async (req: Request) => {
     : [
         `【公式LINE・個人フォーム受付】`,
         `受付種別: ${serviceType || "未選択"}`,
-        `お名前: ${name || "未入力"} / LINE表示名: ${lineDisplayName || "未入力"}`,
-        `電話番号: ${phone || "未入力"} / メール: ${email || "未入力"}`,
-        `回収先住所: ${address || "未入力"}`,
+        `LINE表示名: ${lineDisplayName || "未入力"} / メール: ${email || "未入力"}`,
         `ごみの種類: ${wasteType || "未入力"}`,
         `廃棄したい品目: ${items || "未入力"} / 数量: ${quantity || "未入力"}`,
         `過去利用: ${pastUsage || "未回答"}`,

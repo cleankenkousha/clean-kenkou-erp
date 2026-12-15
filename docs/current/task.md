@@ -66,7 +66,7 @@
 | データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 14 稼働中 | `verify_jwt: true`（`gemini-3.5-flash-lite` 最優先・25秒タイムアウト・動的フォールバック対応） |
-| Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
+| Edge Function `ingest-line-form` | Version 3 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別・名寄せ厳格化＆メモ重複整理済） |
 | フロントエンド（Netlify 本番環境） | **v1.5.3 反映済** | AI写真見積高速・安定化＆新バージョン更新通知バナー対応済 |
 
 ---
