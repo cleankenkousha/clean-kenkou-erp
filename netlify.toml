@@ -32,6 +32,13 @@
     Content-Type = "application/javascript; charset=utf-8"
     Service-Worker-Allowed = "/"
 
+# version.json は新バージョン通知検知用のためキャッシュしない
+[[headers]]
+  for = "/version.json"
+  [headers.values]
+    Cache-Control = "no-store, no-cache, must-revalidate, proxy-revalidate"
+    Content-Type = "application/json; charset=utf-8"
+
 # Web App Manifest（no-cache に留め WebAPK ミンティングの取得互換性を維持）
 [[headers]]
   for = "/manifest-erp.webmanifest"

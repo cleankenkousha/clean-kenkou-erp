@@ -1,11 +1,11 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-15 14:25
+**最終更新日時**: 2026-12-15 14:30
 
-**現在のバージョン**: v1.5.1
+**現在のバージョン**: v1.5.2
 
 **ステータス**:
-**公式LINE・Googleフォーム自動受付連携（個人12列＋法人18列・v1.5.1）**の実装・Edge Function v2 本番デプロイ・GAS 導入（個人/法人別シート設定・個人本番テスト登録確認）および `開発動作確認用/` フォルダ整理まで完了。
+**AI写真見積 Gemini モデル最新化＆自動フォールバック（`gemini-analyze` v13）および新バージョン更新通知バナー・AIバージョン更新アドバイスルール化（v1.5.2）**を実装・本番ビルド＆GitHub（Netlify）反映完了。
 
 ---
 
@@ -67,7 +67,7 @@
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 13 稼働中 | `verify_jwt: true`（`gemini-3.8-flash` / `gemini-3.5-flash-lite` + 動的フォールバック対応） |
 | Edge Function `ingest-line-form` | Version 2 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別） |
-| フロントエンド（Netlify 本番環境） | **v1.5.1 反映済** | 公式LINE（個人・法人）Googleフォーム自動連携対応済（ローカルに整理コミットあり） |
+| フロントエンド（Netlify 本番環境） | **v1.5.2 反映済** | AI写真見積モデル最新化＆新バージョン更新通知バナー対応済 |
 
 ---
 

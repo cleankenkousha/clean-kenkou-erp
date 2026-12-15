@@ -3,7 +3,7 @@
 //       キャッシュはすべて「後から」lazily 行う
 // これにより「インストールしています」フリーズを解消します
 
-const CACHE_NAME = 'kenkou-erp-v1.5.1';
+const CACHE_NAME = 'kenkou-erp-v1.5.2';
 
 // ============================================================
 // install: 即座に完了させる（キャッシュ処理は一切しない）
@@ -40,6 +40,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   // http/https 以外はスルー
   if (!request.url.startsWith('http')) return;
+  // version.json は更新検知用のため絶対にキャッシュしない
+  if (request.url.includes('/version.json')) return;
   // 外部 API はキャッシュしない（常にネットワーク直結）
   const BYPASS_HOSTS = [
     'supabase.co',

@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { Layout, ProtectedRoute } from './components/ui'
+import { UpdatePromptBanner } from './components/ui/UpdatePromptBanner'
 import { ViewModeProvider } from './hooks/useViewMode'
 
 // 各ページコンポーネントの動的インポート (Code Splitting)
@@ -25,6 +26,7 @@ export function App() {
   return (
     <Router>
       <ViewModeProvider>
+        <UpdatePromptBanner />
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>
             {/* パブリックルート */}
