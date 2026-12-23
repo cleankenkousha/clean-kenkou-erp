@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { Job, JobStatus } from '../types'
+import { useRealtimeSync } from './useRealtimeSync'
 
 export interface UseJobsReturn {
   jobs: Job[]
@@ -201,57 +202,17 @@ export const useJobs = (): UseJobsReturn => {
     []
   )
 
-  // Supabase Realtime 購読 (Realtime Subscriptions)
+  // 初回データ取得
   useEffect(() => {
-    let isMounted = true
-    // 初回データ取得
     fetchJobs(true)
-
-    // インスタンスごとにユニークなチャンネル名を設定し重複衝突を防止
-    const channelId = `jobs_realtime_${crypto.randomUUID()}`
-    let channel: ReturnType<typeof supabase.channel> | null = null
-
-    try {
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'jobs',
-          },
-          (payload) => {
-            if (!isMounted) return
-            try {
-              if (payload.eventType === 'INSERT') {
-                fetchJobs(false)
-              } else if (payload.eventType === 'UPDATE') {
-                // リレーションデータを含む完全なデータを再取得
-                fetchJobs(false)
-              } else if (payload.eventType === 'DELETE') {
-                const oldRow = payload.old as { id: string }
-                setJobs((prevJobs) =>
-                  prevJobs.filter((job) => job.id !== oldRow.id)
-                )
-              }
-            } catch (eventErr) {
-              console.error('Realtime payload handling error:', eventErr)
-            }
-          }
-        )
-      channel.subscribe()
-    } catch (subErr) {
-      console.warn('Realtime subscription warning:', subErr)
-    }
-
-    return () => {
-      isMounted = false
-      if (channel) {
-        supabase.removeChannel(channel)
-      }
-    }
   }, [fetchJobs])
+
+  // Realtime購読（切断時自動再接続・タブ復帰再取得・30秒定期同期）
+  useRealtimeSync({
+    tables: ['jobs', 'customers'],
+    onSync: () => fetchJobs(false),
+    pollIntervalMs: 30000,
+  })
 
   return {
     jobs,

@@ -1,11 +1,11 @@
 # Clean KENKOU ERP - 作業進捗および次回残課題ログ
 
-**最終更新日時**: 2026-12-15 17:51
+**最終更新日時**: 2026-12-23 11:06
 
-**現在のバージョン**: v1.5.4
+**現在のバージョン**: v1.5.5
 
 **ステータス**:
-**公式LINE連携の顧客名寄せ厳格化・既定欄自動反映＆受付メモ重複整理（`ingest-line-form` v3 / `v1.5.4`）**を本番デプロイ・GitHub（Netlify）反映完了。
+**リアルタイム自動反映強化（`v1.5.5`：`useRealtimeSync` 導入による切断時自動再接続・タブ復帰再取得・30秒定期同期・`customers` テーブル Realtime 有効化）**を実装・本番デプロイ完了。
 
 ---
 
@@ -63,11 +63,11 @@
 
 | 機能・コンポーネント | 状況 | 備考 |
 | :--- | :--- | :--- |
-| データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済 |
+| データベース（Supabase PostgreSQL） | 稼働中（最新） | 全ERPテーブル `{authenticated}` RLS 保護済・`jobs` & `customers` Realtime 有効 |
 | Edge Function `manage-staff-auth` | Version 3 稼働中 | `verify_jwt: true` |
 | Edge Function `gemini-analyze` | Version 14 稼働中 | `verify_jwt: true`（`gemini-3.5-flash-lite` 最優先・25秒タイムアウト・動的フォールバック対応） |
 | Edge Function `ingest-line-form` | Version 3 稼働中 | `verify_jwt: false`（`X-Webhook-Secret` 認証・個人/法人自動判別・名寄せ厳格化＆メモ重複整理済） |
-| フロントエンド（Netlify 本番環境） | **v1.5.4 反映済** | LINE名寄せ厳格化＆メモ重複整理・AI見積高速化・更新通知バナー対応済 |
+| フロントエンド（Netlify 本番環境） | **v1.5.5 反映済** | Realtime自動再接続・タブ復帰/30秒定期同期・LINE連携・AI見積高速化対応済 |
 
 ---
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { Customer } from '../types'
+import { useRealtimeSync } from './useRealtimeSync'
 
 export interface CustomerWithJobCount extends Customer {
   job_count?: number
@@ -174,6 +175,13 @@ export const useCustomers = (): UseCustomersReturn => {
   useEffect(() => {
     fetchCustomers(true)
   }, [fetchCustomers])
+
+  // 顧客一覧も Realtime購読（切断時自動再接続・タブ復帰再取得・30秒定期同期）に対応
+  useRealtimeSync({
+    tables: ['customers', 'jobs'],
+    onSync: () => fetchCustomers(false),
+    pollIntervalMs: 30000,
+  })
 
   return {
     customers,

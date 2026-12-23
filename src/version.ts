@@ -6,6 +6,6 @@
  * クライアントのキャッシュ状態を即座に確認できます。
  */
 
-export const APP_VERSION = 'v1.5.4'
-export const APP_BUILD_DATE = '2026.12.15-17:51'
-export const APP_DESCRIPTION = '公式LINE連携の顧客名寄せ厳格化（同名別番号分離・リピーター最新住所反映）＆受付メモ重複整理対応'
+export const APP_VERSION = 'v1.5.5'
+export const APP_BUILD_DATE = '2026.12.23-11:06'
+export const APP_DESCRIPTION = 'F5不要のリアルタイム自動反映強化（Realtime自動再接続・タブ復帰同期・30秒バックグラウンド同期・顧客一覧Realtime対応）'
